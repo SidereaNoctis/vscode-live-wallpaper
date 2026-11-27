@@ -9,6 +9,7 @@ import {
   symlink,
   copyFile,
   cp,
+  rename,
 } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -46,6 +47,48 @@ const sampleProject = await makeVideoProject(output),
     properties: {},
   };
 test.after(() => rm(output, { recursive: true, force: true }));
+test("内置壁纸可直接试播，移动管理器和重新扫描都保留壁纸、草稿和用户选图", async () => {
+  const home = path.join(output, "bundled-user");
+  const slug = "lakeside-after-rain";
+  const firstInstall = path.join(output, "first-install", slug);
+  const movedInstall = path.join(output, "moved-install", slug);
+  await cp(path.resolve("assets", "wallpapers", slug), firstInstall, { recursive: true });
+  const studio = new WallpaperStudio(home, () => {});
+  await studio.open(firstInstall);
+  const initial = await studio.snapshot();
+  assert.equal(initial.profile, null);
+  assert.equal(initial.roots.length, 0);
+  assert.equal(initial.items.length, 1);
+  const [bundled] = initial.items;
+  assert.equal(bundled.title, "雨歇湖畔");
+  assert.equal(bundled.origin, "bundled");
+  assert.ok(bundled.preview);
+  await studio.apply(bundled.id, prefs);
+  const applied = (await studio.snapshot()).profile;
+  assert.equal(applied.source.root, path.join(home, "bundled", slug));
+  await studio.attachRoot(applied.source.root);
+  await studio.removeRoot((await studio.snapshot()).roots[0].id);
+  assert.equal((await studio.snapshot()).activeId, bundled.id);
+  assert.equal((await studio.snapshot()).items[0].origin, "bundled");
+  await studio.attachRoot(sampleProject);
+  const local = (await studio.snapshot()).items.find((item) => item.id !== bundled.id);
+  await studio.apply(local.id, prefs);
+  const personalChange = (await studio.snapshot()).profile.changeId;
+  await studio.close();
+
+  await mkdir(path.dirname(movedInstall));
+  await rename(firstInstall, movedInstall);
+  assert.deepEqual(await readFile(path.join(applied.source.root, applied.source.entry)),
+    await readFile(path.join(movedInstall, applied.source.entry)));
+  const reopened = new WallpaperStudio(home, () => {});
+  await reopened.open(movedInstall);
+  const restored = await reopened.snapshot();
+  assert.equal(restored.activeId, local.id);
+  assert.equal(restored.profile.changeId, personalChange);
+  assert.equal(restored.items.filter((item) => item.origin === "bundled").length, 1);
+  assert.deepEqual(restored.drafts[bundled.id], prefs);
+  await reopened.close();
+});
 test("开发环境、日常环境和显式测试目录各自独立", () => {
   const { configRoot } = require(path.join(output, "shared/files.cjs"));
   const previous = process.env.CONNECTION_WALLPAPER_HOME;

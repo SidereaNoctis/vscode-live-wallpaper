@@ -3,13 +3,11 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { _electron } from "playwright-core";
 import { runTests } from "@vscode/test-electron";
-import { chooseLibrary, makeVideoProject, patternTitle } from "./media-fixture.mjs";
 
 const root=process.cwd();
 await mkdir(".local-test",{recursive:true});
 const test=await mkdtemp(path.resolve(".local-test/live-"));
 const home=path.join(test,"config");await mkdir(home);
-const project = await makeVideoProject(test);
 const studioExe=process.env.CW_TEST_STUDIO || path.join(root,"release/Vesper Drift-win32-x64/Vesper Drift.exe");
 const editorExe=process.env.CW_TEST_EDITOR || path.join(root,".local-test/editor-sandbox/Code.exe");
 const profileEnv={CONNECTION_WALLPAPER_HOME:home,CW_PROJECT:root};
@@ -30,10 +28,10 @@ async function check(page,expected){
 try{
   app=await launchStudio();
   let page=await app.firstWindow();
-  await chooseLibrary(app, page, project);
-  await page.getByRole("heading", { name: patternTitle }).waitFor();
+  await page.getByRole("heading", { name: "雨歇湖畔" }).waitFor();
   await page.getByRole("button",{name:"应用到 VS Code"}).click();
   const applied=await check(page,["shown","paused"]);assert.equal(applied.profile.source.kind,"video");
+  assert.equal(applied.profile.source.root, path.join(home, "bundled", "lakeside-after-rain"));
   const value=page.getByRole("spinbutton",{name:"壁纸强度数值"});await value.fill("43");await value.press("Enter");
   await page.getByRole("switch",{name:"毛玻璃"}).click();
   const blur = page.getByRole("spinbutton", { name: "背景模糊数值" });

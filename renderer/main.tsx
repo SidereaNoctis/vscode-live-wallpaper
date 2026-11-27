@@ -45,7 +45,7 @@ const kindName = {
   application: "应用",
   other: "其他",
 };
-const originName = { project: "本地作品", file: "本地文件" };
+const originName = { project: "本地作品", file: "本地文件", bundled: "内置壁纸" };
 const statusLabel = {
   waiting: "等待配置",
   loading: "正在加载",

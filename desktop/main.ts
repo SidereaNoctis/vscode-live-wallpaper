@@ -67,7 +67,7 @@ async function open() {
     },
     steamHome,
   );
-  await studio.open();
+  await studio.open(path.join(app.getAppPath(), "assets", "wallpapers", "lakeside-after-rain"));
   protocol.handle("wallasset", (request) =>
     mediaResponse(request, studio.items),
   );

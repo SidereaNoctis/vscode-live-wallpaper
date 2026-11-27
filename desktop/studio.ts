@@ -23,7 +23,7 @@ import {
   type Settings,
   type Studio,
 } from "../shared/model";
-import { discover, libraryId, makeSource } from "./catalog";
+import { discover, libraryId, loadBundledVideo, makeSource } from "./catalog";
 import { scanLibrary } from "./roots";
 interface RootRecord extends LibraryRoot {
   members: string[];
@@ -57,7 +57,7 @@ export class WallpaperStudio {
   private get profileFile() {
     return path.join(this.dir, "profile.json");
   }
-  async open() {
+  async open(bundledDirectory?: string) {
     await fs.mkdir(path.join(this.dir, "sessions"), { recursive: true });
     let legacyBlur = false;
     try {
@@ -69,7 +69,7 @@ export class WallpaperStudio {
           item &&
           typeof item.id === "string" &&
           typeof item.root === "string" &&
-          item.origin !== "demo"
+          item.origin !== "demo" && item.origin !== "bundled"
         )
           this.items.set(item.id, item);
       this.legacy = new Set(
@@ -96,6 +96,14 @@ export class WallpaperStudio {
     }
     await this.normalizeSavedBlur(legacyBlur);
     await this.restoreLegacyMedia();
+    if (bundledDirectory) {
+      try {
+        const item = await loadBundledVideo(bundledDirectory, this.dir);
+        this.items.set(item.id, item);
+      } catch (error) {
+        this.issue ??= "内置壁纸加载失败：" + String(error);
+      }
+    }
   }
   private async normalizeSavedBlur(legacy: boolean) {
     let draftsChanged = false;
@@ -194,7 +202,7 @@ export class WallpaperStudio {
       blurControl: "percent",
       roots: [...this.roots.values()],
       legacy: [...this.legacy],
-      items: [...this.items.values()],
+      items: [...this.items.values()].filter((item) => item.origin !== "bundled"),
       drafts: this.drafts,
     });
   }
@@ -220,8 +228,8 @@ export class WallpaperStudio {
       ...this.legacy,
       ...[...this.roots.values()].flatMap((r) => r.members),
     ]);
-    for (const id of this.items.keys())
-      if (!keep.has(id)) {
+    for (const [id, item] of this.items)
+      if (item.origin !== "bundled" && !keep.has(id)) {
         this.items.delete(id);
         delete this.drafts[id];
       }
@@ -271,7 +279,8 @@ export class WallpaperStudio {
             ? result.unreadable + " 个目录或清单暂时无法读取"
             : undefined;
           for (const item of result.items) {
-            this.items.set(item.id, item);
+            if (this.items.get(item.id)?.origin !== "bundled")
+              this.items.set(item.id, item);
             this.legacy.delete(item.id);
           }
           this.prune();

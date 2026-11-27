@@ -27,9 +27,14 @@ try {
   await page.waitForFunction(() => document.querySelector("img.brandmark")?.naturalWidth > 0);
   assert.equal(await page.title(), "Vesper Drift");
   assert.equal(await page.locator(".brand strong").innerText(), "Vesper Drift");
-  await page.getByText("添加库目录后即可预览壁纸").waitFor();
-  assert.equal(await page.getByRole("button", { name: "应用到 VS Code" }).isEnabled(), false);
+  await page.getByRole("heading", { name: "雨歇湖畔" }).waitFor();
+  await page.getByText("正在试播", { exact: true }).waitFor({ timeout: 30000 });
+  const initial = await page.evaluate(() => window.wallpaper.read());
+  assert.equal(initial.roots.length, 0);
+  assert.equal(initial.profile, null);
+  assert.equal(initial.items[0].origin, "bundled");
   await chooseLibrary(app, page, project);
+  await page.getByRole("option").filter({ hasText: patternTitle }).click();
   await page
     .getByRole("heading", { name: patternTitle })
     .waitFor({ timeout: 15000 });

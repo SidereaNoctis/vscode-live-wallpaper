@@ -53,7 +53,7 @@ export interface Item {
   title: string;
   kind: CatalogKind;
   entry: string;
-  origin: "project" | "file";
+  origin: "project" | "file" | "bundled";
   preview?: string;
   fields: AuthorField[];
   unavailable?: string;

@@ -2,7 +2,7 @@
   "name": "connection-wallpaper",
   "displayName": "Vesper Drift",
   "description": "在 VS Code 工作台播放你选定的本地动态壁纸，支持透明度、模糊和毛玻璃。",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "icon": "out/vesper-drift.png",
   "publisher": "connection-wallpaper",
   "license": "MIT",

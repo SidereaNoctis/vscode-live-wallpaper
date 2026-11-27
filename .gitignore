@@ -13,7 +13,9 @@ project.json
 *.webp
 *.bmp
 !assets/brand/vesper-drift.png
-!/handoff/default-wallpaper/**
+!/assets/wallpapers/lakeside-after-rain/project.json
+!/assets/wallpapers/lakeside-after-rain/wallpaper.mp4
+!/assets/wallpapers/lakeside-after-rain/preview.jpg
 
 node_modules/
 dist/
@@ -23,10 +25,15 @@ release/
 extension/out/
 *.tsbuildinfo
 *.vsix
+*.log
 npm-debug.log*
 extension/LICENSE
 
 # Local libraries, user settings and build evidence
+/handoff/
+/scratch/
+Thumbs.db
+.DS_Store
 .env
 .env.*
 assets/demo/

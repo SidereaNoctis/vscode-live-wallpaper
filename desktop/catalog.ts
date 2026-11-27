@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { checkedFile, fileRevision, readJson, sourceFile, videos } from "../shared/files";
+import { atomicWrite, checkedFile, fileRevision, isMissing, readJson, sourceFile, videos } from "../shared/files";
 import {
   sourceKey,
   type AuthorField,
@@ -139,6 +139,25 @@ export async function discover(
     origin: directory ? "project" : "file",
     fields: kind === "scene" ? authorFields(project.general?.properties) : [],
   };
+}
+export async function loadBundledVideo(directory: string, configDir: string): Promise<LibraryEntry> {
+  const project = await discover(directory);
+  if (project.kind !== "video" || project.unavailable || !project.cover)
+    throw Error("内置壁纸的视频或封面缺失");
+
+  // The editor keeps reading this location after the portable manager is moved.
+  const cache = path.join(configDir, "bundled", path.basename(directory));
+  for (const name of [project.entry, project.cover, "project.json"]) {
+    const contents = await fs.readFile(await checkedFile(project.root, name));
+    const target = path.join(cache, name);
+    try {
+      if ((await fs.readFile(target)).equals(contents)) continue;
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+    await atomicWrite(target, contents);
+  }
+  return { ...await discover(cache), origin: "bundled" };
 }
 export function makeSource(item: LibraryEntry, settings: Settings): Source {
   if (item.unavailable || (item.kind !== "video" && item.kind !== "scene"))

@@ -7,11 +7,15 @@ const release = path.resolve(process.env.CW_RELEASE_DIR || "release");
 const pkg = JSON.parse(await readFile("package.json", "utf8"));
 await using staging = await mkdtempDisposable(path.resolve("dist/package-input-"));
 const stage = staging.path;
+const wallpaper = "assets/wallpapers/lakeside-after-rain";
 await Promise.all([
   cp("dist/desktop", path.join(stage, "dist/desktop"), { recursive: true }),
   cp("dist/ui", path.join(stage, "dist/ui"), { recursive: true }),
   cp("LICENSE", path.join(stage, "LICENSE")),
   cp("assets/brand/vesper-drift.ico", path.join(stage, "assets/brand/vesper-drift.ico")),
+  ...["project.json", "wallpaper.mp4", "preview.jpg", "ORIGIN.md"].map((name) =>
+    cp(path.join(wallpaper, name), path.join(stage, wallpaper, name)),
+  ),
   cp(
     "dist/THIRD-PARTY-NOTICES.txt",
     path.join(stage, "THIRD-PARTY-NOTICES.txt"),

@@ -62,16 +62,17 @@ export async function sourceFile(s: Source) {
     throw new Error("不支持此素材入口");
   return checkedFile(s.root, s.entry);
 }
-export async function atomicJson(file: string, value: unknown) {
+export function atomicJson(file: string, value: unknown) {
+  return atomicWrite(file, JSON.stringify(value, null, 2) + "\n");
+}
+export async function atomicWrite(file: string, contents: string | Buffer) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = path.join(
     path.dirname(file),
     "." + path.basename(file) + "." + randomUUID() + ".tmp",
   );
   try {
-    await fs.writeFile(tmp, JSON.stringify(value, null, 2) + "\n", {
-      flag: "wx",
-    });
+    await fs.writeFile(tmp, contents, { flag: "wx" });
     for (let attempt = 0; ; attempt++) {
       try {
         await fs.rename(tmp, file);
