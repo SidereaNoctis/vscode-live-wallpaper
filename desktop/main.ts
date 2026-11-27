@@ -1,10 +1,12 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   protocol,
   session,
+  shell,
 } from "electron";
 import path from "node:path";
 import { existsSync, mkdirSync } from "node:fs";
@@ -104,6 +106,10 @@ async function open() {
     });
   }
   handle("read", () => studio.snapshot());
+  handle("readTheme", (id: string) => studio.readTheme(id));
+  handle("saveTheme", (id, document, revision) => studio.saveTheme(id, document, revision));
+  handle("revealTheme", async (id: string) => shell.showItemInFolder(await studio.themeForAgent(id)));
+  handle("copyThemePath", async (id: string) => clipboard.writeText(await studio.themeForAgent(id)));
   handle("apply", (id: string, s: Settings) => studio.apply(id, s));
   handle("edit", (id: string, s: Settings, flush: boolean) =>
     studio.edit(id, s, flush === true),

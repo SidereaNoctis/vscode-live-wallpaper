@@ -264,6 +264,45 @@ exports.run = async function () {
       return false;
     }, "3.7 px in the workbench with frosted glass enabled");
     console.log("Native hot adjustment passed.");
+    const themeId = crypto.createHash("sha256").update(JSON.stringify(
+      [baseline.source.root, baseline.source.entry].map(p => p.replaceAll("\\", "/").toLowerCase()),
+    )).digest("hex").slice(0, 24);
+    const themeFile = path.join(cfg, "themes", themeId + ".json");
+    const originalSettings = await fs.readFile(process.env.CW_TEST_PREFERENCES, "utf8");
+    const lines = page.locator(".part.editor .view-lines").first();
+    const font = () => lines.evaluate(el => getComputedStyle(el).fontSize);
+    const gutter = () => page.locator(".monaco-workbench").first().evaluate(el =>
+      getComputedStyle(el).getPropertyValue("--vscode-editorLineNumber-foreground").trim().toLowerCase());
+    const originalFont = await font(), originalGutter = await gutter();
+    const theme = { version: 1, wallpaperId: themeId, enabled: true,
+      font: { family: "Courier New", size: 23, weight: 600, lineHeight: 34 },
+      colors: { lineNumber: "#DEA123", string: "#66DDAA", keyword: "#EE99BB" } };
+    await fs.writeFile(themeFile, JSON.stringify(theme));
+    await until(async () => await font() === "23px" && await gutter() === "#dea123", "agent JSON updates live Monaco font and gutter");
+    await until(async () => lines.locator("span").evaluateAll(nodes => nodes.some(el =>
+      !el.children.length && el.textContent.includes("Aurora") && getComputedStyle(el).color === "rgb(102, 221, 170)")), "actual TextMate string color");
+    assert.equal(await lines.evaluate(el => getComputedStyle(el).lineHeight), "34px");
+    assert.match(await lines.evaluate(el => getComputedStyle(el).fontFamily), /Courier New/);
+    await fs.writeFile(themeFile, "{bad");
+    await until(() => api.session().reason?.includes("文字主题文件无效"), "invalid JSON reported");
+    assert.equal(await font(), "23px");
+    await fs.writeFile(themeFile, JSON.stringify({ ...theme, font: { size: 19 } }));
+    await until(async () => await font() === "19px" && !api.session().reason, "valid JSON recovers after malformed edit");
+    assert.equal(api.session().appliedChangeId, latest.changeId);
+    assert.equal(await background.locator("iframe").getAttribute("src"), first);
+    const secondRoot = path.join(cfg, "second-wallpaper");
+    await fs.mkdir(secondRoot);
+    const secondEntry = path.basename(baseline.source.entry);
+    await fs.copyFile(path.join(baseline.source.root, baseline.source.entry), path.join(secondRoot, secondEntry));
+    const other = await write({ source: { ...baseline.source, root: secondRoot, entry: secondEntry } });
+    await until(async () => api.session().appliedChangeId === other.changeId && await font() === originalFont && await gutter() === originalGutter, "switch to wallpaper without a theme");
+    const back = await write({ playback: { maxFps: 30, pauseWhenUnfocused: false } });
+    await until(async () => api.session().appliedChangeId === back.changeId && await font() === "19px", "return to saved wallpaper theme");
+    await fs.unlink(themeFile);
+    await until(async () => await font() === originalFont && await gutter() === originalGutter, "removing a theme restores editor preferences");
+    await fs.writeFile(themeFile, JSON.stringify(theme));
+    await until(async () => await font() === "23px", "theme restored before disabling background");
+    console.log("Real Monaco font, gutter, syntax, external edits, malformed JSON recovery and per-wallpaper switching passed.");
     await vscode.commands.executeCommand("workbench.action.splitEditorRight");
     await until(
       () => vscode.window.visibleTextEditors.length >= 2,
@@ -294,6 +333,9 @@ exports.run = async function () {
         (await page.locator(".connection-wallpaper-host").count()) === 0,
       "background removal",
     );
+    assert.equal(await font(), originalFont);
+    assert.equal(await gutter(), originalGutter);
+    assert.equal(await fs.readFile(process.env.CW_TEST_PREFERENCES, "utf8"), originalSettings);
     if (process.env.CW_TEST_SCENE) {
       const scene = await write({
         enabled: true,

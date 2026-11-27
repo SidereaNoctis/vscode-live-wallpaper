@@ -22,10 +22,8 @@ export async function prepareAdapter(checkout) {
       path.join(project, "adapter", name),
       path.join(folder, name),
     );
-  await copyFile(
-    path.join(project, "shared/frame-html.ts"),
-    path.join(folder, "frame-html.ts"),
-  );
+  for (const name of ["frame-html.ts", "text-theme.ts", "window-text-theme.ts"])
+    await copyFile(path.join(project, "shared", name), path.join(folder, name));
   const contribution =
     "import './contrib/connectionWallpaper/browser/connectionWallpaper.contribution.js';";
   if (!original.includes(contribution))

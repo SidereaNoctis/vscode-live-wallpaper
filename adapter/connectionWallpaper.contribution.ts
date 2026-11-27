@@ -17,6 +17,9 @@ import {
 } from "../../webview/common/webview.js";
 import { IWorkbenchLayoutService } from "../../../services/layout/browser/layoutService.js";
 import { IExtensionService } from "../../../services/extensions/common/extensions.js";
+import { IConfigurationService, ConfigurationTarget } from "../../../../platform/configuration/common/configuration.js";
+import { WindowTextTheme } from "./window-text-theme.js";
+import type { TextTheme } from "./text-theme.js";
 import { frameHtml } from "./frame-html.js";
 import { setWallpaperVisible } from "./wallpaperVisibility.js";
 import "./connectionWallpaper.css";
@@ -29,6 +32,7 @@ interface Request {
   key: string;
   enabled: boolean;
   playing: boolean;
+  textTheme?: TextTheme;
   settings: {
     appearance: { alpha: number; blurPx: number; frosted: boolean };
     playback: { maxFps: number; pauseWhenUnfocused: boolean };
@@ -38,6 +42,7 @@ interface Request {
 type Result = {
   status: "shown" | "paused" | "disabled" | "superseded" | "error" | "waiting";
   reason?: string;
+  textThemeVersion?: 1;
 };
 interface Surface {
   node: HTMLElement;
@@ -50,6 +55,7 @@ const surfaces = new Map<HTMLElement, Surface>();
 let generation = 0;
 let latest: Request | undefined;
 let observed = false;
+const windowTheme = new WindowTextTheme();
 function release(surface: Surface) {
   surface.pending?.finish({ status: "superseded" });
   surface.view.dispose();
@@ -94,6 +100,12 @@ CommandsRegistry.registerCommand(
     const layout = accessor.get(IWorkbenchLayoutService),
       webviews = accessor.get(IWebviewService),
       extensions = accessor.get(IExtensionService);
+    const configuration = accessor.get(IConfigurationService);
+    const windowSettings = {
+      read: (key: string) => configuration.inspect(key).memoryValue,
+      effective: (key: string) => configuration.getValue(key),
+      write: (key: string, value: unknown) => configuration.updateValue(key, value, ConfigurationTarget.MEMORY),
+    };
     if (!req || req.version !== 1 || typeof req.token !== "string") {
       return { status: "error", reason: "不兼容的背景协议" };
     }
@@ -128,7 +140,8 @@ CommandsRegistry.registerCommand(
         release(s);
       }
       setWallpaperVisible(false);
-      return { status: "disabled" };
+      await windowTheme.apply(windowSettings);
+      return { status: "disabled", textThemeVersion: 1 };
     }
     if (!req.file || !/\.(?:pkg|webm|mp4|m4v|mov|ogv)$/i.test(req.file)) {
       return { status: "error", reason: "不支持此素材入口" };
@@ -222,6 +235,10 @@ CommandsRegistry.registerCommand(
     if (turn !== generation) {
       return { status: "superseded" };
     }
-    return results.find((r) => r.status === "error") || results[0];
+    const result = results.find((r) => r.status === "error") || results[0];
+    if (result.status === "shown" || result.status === "paused") {
+      await windowTheme.apply(windowSettings, req.textTheme);
+    }
+    return { ...result, textThemeVersion: 1 };
   },
 );

@@ -29,6 +29,43 @@
 | Wallpaper Engine Scene | 通过 WebWallGL 读取本地 `scene.pkg`。不同作品的粒子和特效兼容性会有差异。 |
 | Web、Application | 可在库中查看封面和作品信息。 |
 
+## 给一张壁纸配文字主题
+
+选中作品，点预览工作区右上方的 **文字主题**，开启 **启用专属主题**。左侧代码样张直接叠在所选壁纸上，右侧分为 **字体**、**配色** 和 **JSON** 三页。可以从「湖上薄暮」「琥珀灯火」「晴昼墨色」任选一组配色，再单独微调。
+
+| 分组 | 可调整的内容 |
+| --- | --- |
+| 字体 | 本机字体族及备用字体、字号 8–48 px、字重 100–900、行高 8–96 px |
+| 编辑器 | 正文、行号、光标、选区。选区以约三分之一的不透明度显示 |
+| 语法高亮 | 注释、关键字、字符串、数值、函数及方法、类型 |
+
+点 **保存主题**。正在显示这张壁纸的窗口会同步更新，其他作品可以各自配色。字体留空或点击颜色右侧的还原按钮会继承编辑器原值。关闭专属主题并保存可以保留设计，停用背景会恢复编辑器原样。升级至 **0.2.0** 时，从新版发布目录运行一次 **Connect VS Code.cmd** 并重载 VS Code 窗口。
+
+正文和语法配色作用于代码编辑器。管理器的样张用于选色，各语言实际的高亮范围由 VS Code 的语法和语言扩展提供，显式的细粒度规则仍按 VS Code 的优先级生效。[VS Code 主题设置](https://code.visualstudio.com/docs/configure/themes#_customizing-a-color-theme)
+
+### 用 Codex 或 AGY 编辑
+
+在 **文字主题 → JSON → 复制路径** 取得当前作品的配置文件。也可以先读取配置目录中的 `themes/index.json`，按标题找到作品。索引记录 `id`、媒体与封面的本机路径，以及相对于 `themes/` 的 `themeFile`。日常配置目录为 `%LOCALAPPDATA%\ConnectionWallpaper`，源码开发环境为 `%LOCALAPPDATA%\VesperDrift-Dev`，显式指定的 `CONNECTION_WALLPAPER_HOME` 优先。
+
+可以把复制的路径和下面这句要求一起交给 Agent。
+
+> 参考这张壁纸的封面，把注释调亮一些，字符串改为低饱和度绿色，保留我设过的字体和其他颜色。
+
+人和 Agent 编辑同一份 UTF-8 JSON。下面是一个只覆盖三项的例子，将 `wallpaperId` 替换为索引里的实际 ID，保存至对应的 `themeFile`。首次使用可以直接创建该文件。每个字段的名称、取值范围及说明均可从同目录的 JSON Schema 离线读取。[主题 Schema](protocol/text-theme-v1.schema.json)
+
+```json
+{
+  "$schema": "./text-theme-v1.schema.json",
+  "version": 1,
+  "wallpaperId": "0123456789abcdef01234567",
+  "enabled": true,
+  "font": { "size": 16 },
+  "colors": { "comment": "#ACBEB0", "string": "#B3D6AC" }
+}
+```
+
+修改前读取最新文件，只更新需要的字段，然后保存。管理器关闭时，扩展仍会读取当前壁纸的修改。JSON 暂时无效时，已运行的窗口会沿用该壁纸上一次有效的主题，可在管理器或扩展的背景状态中查看原因。删除单个配置文件即可恢复继承。
+
 ## 停用与恢复
 
 临时关闭壁纸，在管理器中点 **停用背景**。要还原官方工作台文件，运行发布目录中的 **Restore VS Code.cmd**，然后重载或重开 VS Code。工具会按备份逐项校验还原结果。扩展可在 VS Code 的扩展列表里单独卸载。

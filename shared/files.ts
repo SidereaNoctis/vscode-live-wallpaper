@@ -1,10 +1,14 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import schema from "../protocol/profile-v1.schema.json";
-import type { Profile, Source } from "./model";
+import { sourceKey, type Profile, type Source } from "./model";
+
+export function libraryId(source: Pick<Source, "root" | "entry">) {
+  return createHash("sha256").update(sourceKey(source)).digest("hex").slice(0, 24);
+}
 
 const validate = new Ajv2020({ strict: false }).compile(schema);
 export function checkProfile(value: unknown): asserts value is Profile {

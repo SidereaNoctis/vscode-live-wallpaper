@@ -15,8 +15,25 @@ import {
 } from "lucide-react";
 import { WallpaperPlayer, type PlayerState } from "../shared/player";
 import type { Item, Settings } from "../shared/model";
+import type { TextTheme } from "../shared/text-theme";
 
-function CodeSample() {
+function SampleLines({ theme }: { theme?: TextTheme }) {
+  const { colors = {}, font = {} } = theme?.enabled ? theme : {};
+  const line = (n: number) => <i style={{ color: colors.lineNumber }}>{n}</i>;
+  const keyword = (word: string) => <b style={{ color: colors.keyword, fontWeight: "inherit" }}>{word}</b>;
+  return <div className="code-lines" style={{
+    color: colors.foreground, fontFamily: font.family, fontSize: font.size, fontWeight: font.weight,
+    lineHeight: font.lineHeight ? font.lineHeight + "px" : undefined,
+  }}>
+    <div>{line(1)}<span className="comment" style={{ color: colors.comment }}>// 雨声渐远，湖面恢复平静</span></div>
+    <div>{line(2)}{keyword("type")} <span className="sample-type" style={{ color: colors.type }}>Lake</span> = {"{"} depth: <span className="sample-type" style={{ color: colors.type }}>number</span> {"}"}</div>
+    <div>{line(3)}{keyword("const")} lake = {"{"} depth: <span className="sample-number" style={{ color: colors.number }}>24</span> {"}"}</div>
+    <div>{line(4)}{keyword("function")} <span className="sample-function" style={{ color: colors.function }}>reflect</span>(lake: <span className="sample-type" style={{ color: colors.type }}>Lake</span>) {"{"}</div>
+    <div>{line(5)}{"  "}{keyword("return")} <em style={{ color: colors.string }}>'rain'</em> + <span className="sample-selection" style={{ backgroundColor: colors.selection && colors.selection + "55", borderColor: colors.cursor }}>lake.depth</span></div>
+    <div>{line(6)}{"}"}</div>
+  </div>;
+}
+function CodeSample({ theme }: { theme?: TextTheme }) {
   return (
     <div className="code-sample mini-workbench">
       <div className="mini-title">
@@ -37,29 +54,7 @@ function CodeSample() {
         <div className="code-tab">
           <FileCode2 size={14} /> landscape.ts
         </div>
-        <div className="code-lines">
-          <div>
-            <i>1</i>
-            <span className="comment">// 给编辑器留一片夜空</span>
-          </div>
-          <div>
-            <i>2</i>
-            <b>export const</b> landscape = {"{"}
-          </div>
-          <div>
-            <i>3</i>　 name: <em>'Aurora'</em>,
-          </div>
-          <div>
-            <i>4</i>　 motion: <em>'gentle'</em>,
-          </div>
-          <div>
-            <i>5</i>　 layers: [<em>'sky'</em>, <em>'mountains'</em>],
-          </div>
-          <div>
-            <i>6</i>
-            {"}"} <b>as const</b>;
-          </div>
-        </div>
+        <SampleLines theme={theme} />
       </div>
       <div className="mini-panel">
         <b>终端</b>
@@ -76,11 +71,15 @@ export function Preview({
   settings,
   code,
   setCode,
+  theme,
+  specimen = false,
 }: {
   item: Item;
   settings: Settings;
   code: boolean;
   setCode: (v: boolean) => void;
+  theme?: TextTheme;
+  specimen?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null),
     frame = useRef<HTMLDivElement>(null),
@@ -123,11 +122,11 @@ export function Preview({
       );
   }, [item.id, item.kind, item.mediaRevision, settings, playing, visible, code]);
   return (
-    <div className="preview-frame" ref={frame}>
+    <div className={"preview-frame" + (specimen ? " specimen" : "")} ref={frame}>
       <div className="screen">
         <div className="wall-layer" ref={host} />
-        {code && <CodeSample />}
-        <div className="preview-tools">
+        {specimen ? <div className="specimen-page"><SampleLines theme={theme} /></div> : code && <CodeSample theme={theme} />}
+        {!specimen && <div className="preview-tools">
           <div className="segmented">
             <button aria-pressed={!code} onClick={() => setCode(false)}>
               <Eye size={14} /> 原画
@@ -136,7 +135,7 @@ export function Preview({
               <Code2 size={15} /> 整窗预览
             </button>
           </div>
-        </div>
+        </div>}
         {result.state !== "ready" && (
           <div className="screen-message" role="status">
             {result.state === "loading" ? "正在读取首帧…" : result.message}

@@ -9,10 +9,13 @@ import {
   configRoot,
   fileRevision,
   isMissing,
+  libraryId,
   readJson,
   sequence,
   sourceFile,
 } from "../../shared/files";
+import { prepareThemes, readTheme } from "../../shared/theme-files";
+import type { TextTheme } from "../../shared/text-theme";
 import {
   defaults,
   frostedPresetPx,
@@ -35,6 +38,9 @@ export async function activate(context: vscode.ExtensionContext) {
     instanceId = randomUUID(),
     sessionFile = path.join(dir, "sessions", instanceId + ".json");
   await fs.mkdir(path.join(dir, "sessions"), { recursive: true });
+  const themeFolder = await prepareThemes(dir);
+  let themeWatcher: FSWatcher | undefined, watchedId: string | undefined;
+  let lastValidTheme: TextTheme | undefined;
   let state: Session = {
     schemaVersion: 1,
     instanceId,
@@ -173,9 +179,14 @@ export async function activate(context: vscode.ExtensionContext) {
       const location =
         raw.enabled && raw.source ? await sourceFile(raw.source) : undefined;
       const key = location && raw.source ? sourceKey(raw.source) + "@" + await fileRevision(location) : "";
+      const themeId = raw.enabled && raw.source ? libraryId(raw.source) : undefined;
+      const themeFile = themeId ? await readTheme(dir, themeId) : undefined;
       if (read !== readVersion || disposed) return;
+      watchedId = themeId;
+      if (!themeFile?.error) lastValidTheme = themeFile?.document;
+      const theme = lastValidTheme?.wallpaperId === themeId ? lastValidTheme : undefined;
       const playing = isPlaying(raw);
-      const signature = [raw.changeId, key, playing].join("/");
+      const signature = [raw.changeId, key, playing, themeFile?.revision].join("/");
       if (!force && signature === lastSignature) return;
       let legacyFrost = false;
       if (!percentBlur && raw.appearance.frosted && raw.appearance.blurPx < frostedPresetPx) {
@@ -218,6 +229,7 @@ export async function activate(context: vscode.ExtensionContext) {
           | "error"
           | "superseded";
         reason?: string;
+        textThemeVersion?: number;
       }>(hostCommand, {
         version: 1,
         token: randomUUID(),
@@ -225,6 +237,7 @@ export async function activate(context: vscode.ExtensionContext) {
         kind: raw.source?.kind,
         key,
         settings: options(raw),
+        textTheme: theme?.enabled ? theme : undefined,
         playing,
         enabled: raw.enabled,
       });
@@ -240,7 +253,9 @@ export async function activate(context: vscode.ExtensionContext) {
       }
       lastGood = raw;
       lastFile = location;
-      set(result.status, undefined, raw.changeId);
+      const reason = themeFile?.error ? "文字主题文件无效：" + themeFile.error
+        : theme?.enabled && result.textThemeVersion !== 1 ? "当前适配器需要升级到 0.2.0 才能应用文字主题" : undefined;
+      set(result.status, reason, raw.changeId);
     } catch (e) {
       if (read !== readVersion || turn !== epoch || disposed) return;
       ++epoch;
@@ -262,6 +277,14 @@ export async function activate(context: vscode.ExtensionContext) {
     timer = setTimeout(() => void refresh(force), 55);
   }
   function observe() {
+    if (!themeWatcher && !disposed) {
+      try {
+        themeWatcher = watch(themeFolder, (_event, name) => {
+          if (!name || String(name) === watchedId + ".json") queue();
+        });
+        themeWatcher.on("error", () => { themeWatcher?.close(); themeWatcher = undefined; });
+      } catch {}
+    }
     if (watcher || disposed) return;
     try {
       watcher = watch(dir, (_event, name) => {
@@ -314,6 +337,7 @@ export async function activate(context: vscode.ExtensionContext) {
     clearTimeout(timer);
     clearInterval(heartbeat);
     watcher?.close();
+    themeWatcher?.close();
     panel?.dispose();
     if (compatible)
       await vscode.commands

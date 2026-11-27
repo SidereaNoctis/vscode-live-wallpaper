@@ -1,9 +1,7 @@
-import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { atomicWrite, checkedFile, fileRevision, isMissing, readJson, sourceFile, videos } from "../shared/files";
+import { atomicWrite, checkedFile, fileRevision, isMissing, libraryId, readJson, sourceFile, videos } from "../shared/files";
 import {
-  sourceKey,
   type AuthorField,
   type CatalogKind,
   type LibraryEntry,
@@ -12,9 +10,6 @@ import {
 } from "../shared/model";
 
 const images = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"]);
-export function libraryId(source: Pick<Source, "root" | "entry">) {
-  return createHash("sha256").update(sourceKey(source)).digest("hex").slice(0, 24);
-}
 function authorFields(raw: unknown): AuthorField[] {
   if (!raw || typeof raw !== "object") return [];
   const result: AuthorField[] = [];

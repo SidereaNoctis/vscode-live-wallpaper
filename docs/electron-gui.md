@@ -45,6 +45,8 @@ Electron 内部的 `ipcRenderer` 和 `ipcMain` 属于同一应用。跨到 VS Co
 | --- | --- | --- |
 | `library.json` | Electron | 保存素材库和草稿。`blurControl: "percent"` 表示旧版的毛玻璃最低模糊已折算到实际半径。插件也能独立读取一份没有素材库的配置。 |
 | `profile.json` | Electron 主进程 | 插件读取的一份完整期望配置。作品路径和效果一并提交，足以离线恢复播放。 |
+| `themes/index.json` | Electron 主进程 | 按作品名查找壁纸 ID、媒体、封面和专属文字主题文件。 |
+| `themes/<id>.json` | 用户、管理器或本机 Agent | 使用同目录的 JSON Schema 校验。扩展按窗口正在显示的素材读取，管理器只在用户保存主题时写入设计。 |
 | `sessions/<instanceId>.json` | 对应的 VS Code 窗口 | GUI 查看窗口状态、看到的配置标识、实际应用的配置标识和简短错误。正常退出移除，异常退出依心跳过期，例如 15 秒更新、45 秒失效。 |
 
 每个窗口启动时生成独立的 `instanceId`。会话文件带 `schemaVersion`、`instanceId`、UTC 时间 `lastSeen`、`seenChangeId`、`appliedChangeId` 和 `status`。两项配置标识允许为 `null`。状态取 `waiting`、`loading`、`shown`、`paused`、`disabled`、`unsupported` 或 `error`，需要说明时附 `reason`。窗口原子替换自己的会话文件。GUI 分别显示当前配置和实际显示结果。

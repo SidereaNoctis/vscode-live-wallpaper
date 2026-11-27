@@ -29,6 +29,10 @@ const seed = process.env.CW_GUI_PROFILE
       playback: { maxFps: 30, pauseWhenUnfocused: false },
     };
 await writeFile(path.join(cfg, "profile.json"), JSON.stringify(seed));
+const preferences = path.join(temp, "editor", "User", "settings.json");
+await mkdir(path.dirname(preferences), { recursive: true });
+await writeFile(preferences, JSON.stringify({ "editor.fontSize": 15, "editor.fontFamily": "Consolas",
+  "workbench.colorCustomizations": { "editorLineNumber.foreground": "#A0B1C2" } }, null, 2));
 const server = net.createServer().listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
 const port = server.address().port;
@@ -42,6 +46,7 @@ await runTests({
     CW_TEST_NATIVE: native ? "1" : "0",
     CW_TEST_PORT: String(port),
     CW_PROJECT: project,
+    CW_TEST_PREFERENCES: preferences,
   },
   launchArgs: [
     "--user-data-dir=" + path.join(temp, "editor"),

@@ -137,10 +137,17 @@ async function apply(mode, location) {
       f.after = hash(f.desired);
     }
     if (mode === "install") {
-      // A supported existing adapter can always be restored with its own receipt
-      // before installing a different revision of the wallpaper contribution.
-      for (const f of resources)
-        if (f.before !== f.original && f.before !== f.after) throw Error("请先还原旧适配，然后重新接入。");
+      // Keep the old receipt valid until all old resources have reached a known
+      // pristine state. An interrupted upgrade can then resume with either receipt.
+      if (resources.some(f => f.before !== f.original && f.before !== f.after)) {
+        for (const f of resources) {
+          if (await fileHash(f.target) !== f.before) throw Error("升级期间安装文件发生变化：" + f.name);
+          if (f.before === f.original) continue;
+          await atomic(f.target, f.pristine);
+          if (await fileHash(f.target) !== f.original) throw Error("升级前原件还原失败：" + f.name);
+          f.before = f.original;
+        }
+      }
       await atomic(receiptFile, JSON.stringify({ exe, commit, installed: Object.fromEntries(resources.map(f => [f.ext, f.after])) }, null, 2));
     }
     try {

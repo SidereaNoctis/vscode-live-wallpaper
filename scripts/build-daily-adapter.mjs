@@ -12,6 +12,7 @@ const bindings = {
   "base/common/uuid": { generateUuid: "We" },
   "base/common/event": { Emitter: "N" },
   "platform/commands/common/commands": { CommandsRegistry: "ot", ICommandService: "Ee" },
+  "platform/configuration/common/configuration": { IConfigurationService: "z", ConfigurationTarget: "({ MEMORY: 8 })" },
   "webview/browser/webview": { IWebviewService: "Ap" },
   "webview/common/webview": { asWebviewUri: "Poe", webviewGenericCspSource: "Doe" },
   "services/layout/browser/layoutService": { IWorkbenchLayoutService: "Bi" },
@@ -33,6 +34,7 @@ const result = await build({
     setup(plugin) {
       plugin.onResolve({ filter: /\.js$/ }, ({ path: specifier }) => {
         if (specifier === "./frame-html.js") return { path: path.join(root, "shared/frame-html.ts") };
+        if (specifier === "./window-text-theme.js") return { path: path.join(root, "shared/window-text-theme.ts") };
         const key = Object.keys(bindings).find(k => specifier.endsWith("/" + k + ".js"));
         if (key) return { path: key, namespace: "official" };
       });

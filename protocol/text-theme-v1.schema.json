@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vesper Drift · 单张壁纸文字主题",
+  "description": "每个文件属于一张壁纸。省略的字体和颜色继承当前 VS Code 设置。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "wallpaperId", "enabled"],
+  "properties": {
+    "$schema": { "const": "./text-theme-v1.schema.json" },
+    "version": { "const": 1 },
+    "wallpaperId": { "type": "string", "pattern": "^[a-f0-9]{24}$", "description": "使用同目录 index.json 中的 id，与文件名一致。" },
+    "enabled": { "type": "boolean", "description": "false 保留设计并恢复编辑器原样。" },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "family": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f;{}]+$", "description": "已安装的编辑器字体，可以用逗号列出回退字体。" },
+        "size": { "type": "integer", "minimum": 8, "maximum": 48, "description": "字号，单位为 px。" },
+        "weight": { "type": "integer", "minimum": 100, "maximum": 900, "multipleOf": 100, "description": "字重，400 为常规，700 为粗体。" },
+        "lineHeight": { "type": "integer", "minimum": 8, "maximum": 96, "description": "行高，单位为 px。" }
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "foreground": { "$ref": "#/$defs/color", "description": "编辑器正文" },
+        "lineNumber": { "$ref": "#/$defs/color", "description": "行号" },
+        "cursor": { "$ref": "#/$defs/color", "description": "光标" },
+        "selection": { "$ref": "#/$defs/color", "description": "选区底色，显示时使用约三分之一的不透明度。" },
+        "comment": { "$ref": "#/$defs/color", "description": "注释" },
+        "keyword": { "$ref": "#/$defs/color", "description": "关键字" },
+        "string": { "$ref": "#/$defs/color", "description": "字符串" },
+        "number": { "$ref": "#/$defs/color", "description": "数值" },
+        "function": { "$ref": "#/$defs/color", "description": "函数与方法" },
+        "type": { "$ref": "#/$defs/color", "description": "类型、类与接口" }
+      }
+    }
+  },
+  "$defs": { "color": { "type": "string", "pattern": "^#[a-fA-F0-9]{6}$" } }
+}

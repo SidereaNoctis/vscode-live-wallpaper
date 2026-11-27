@@ -1,3 +1,4 @@
+import type { TextTheme, ThemeFile } from "./text-theme";
 export type Kind = "scene" | "video";
 export type CatalogKind = Kind | "web" | "application" | "other";
 export type Values = Record<string, string | number | boolean>;
@@ -109,6 +110,10 @@ export interface Bridge {
   removeRoot(id: string): Promise<void>;
   apply(id: string, settings: Settings): Promise<void>;
   edit(id: string, settings: Settings, flush: boolean): Promise<void>;
+  readTheme(id: string): Promise<ThemeFile>;
+  saveTheme(id: string, document: TextTheme, revision: string | null): Promise<ThemeFile>;
+  revealTheme(id: string): Promise<void>;
+  copyThemePath(id: string): Promise<void>;
   disable(): Promise<void>;
   onState(callback: () => void): () => void;
   onVisibility(callback: (visible: boolean) => void): () => void;

@@ -6,6 +6,7 @@ import {
   atomicJson,
   checkProfile,
   isMissing,
+  libraryId,
   readJson,
   sequence,
   sourceFile,
@@ -23,7 +24,9 @@ import {
   type Settings,
   type Studio,
 } from "../shared/model";
-import { discover, libraryId, loadBundledVideo, makeSource } from "./catalog";
+import { discover, loadBundledVideo, makeSource } from "./catalog";
+import { prepareThemes, readTheme, saveTheme } from "../shared/theme-files";
+import type { TextTheme } from "../shared/text-theme";
 import { scanLibrary } from "./roots";
 interface RootRecord extends LibraryRoot {
   members: string[];
@@ -45,6 +48,7 @@ export class WallpaperStudio {
   private pendingId?: string;
   private dirty = false;
   private issue?: string;
+  private indexContents?: string;
   private run = sequence();
   constructor(
     readonly dir: string,
@@ -104,6 +108,35 @@ export class WallpaperStudio {
         this.issue ??= "内置壁纸加载失败：" + String(error);
       }
     }
+    await prepareThemes(this.dir);
+    await this.writeThemeIndex();
+  }
+  private async writeThemeIndex() {
+    const wallpapers = [...this.items.values()].map(({ id, title, kind, root, entry, cover, unavailable }) => ({
+      id, title, kind, media: unavailable ? null : path.join(root, entry), unavailable,
+      preview: cover ? path.join(root, cover) : null, themeFile: id + ".json",
+    }));
+    const contents = JSON.stringify(wallpapers);
+    if (contents === this.indexContents) return;
+    await atomicJson(path.join(this.dir, "themes", "index.json"), { version: 1, wallpapers });
+    this.indexContents = contents;
+  }
+  readTheme(id: string) {
+    if (!this.items.has(id)) throw Error("请先选择素材库中的作品");
+    return readTheme(this.dir, id);
+  }
+  saveTheme(id: string, document: TextTheme, revision: string | null) {
+    return this.run(() => {
+      if (!this.items.has(id)) throw Error("壁纸已移出素材库");
+      return saveTheme(this.dir, id, document, revision);
+    });
+  }
+  themeForAgent(id: string) {
+    return this.run(async () => {
+      const file = await this.readTheme(id);
+      if (file.revision === null) await saveTheme(this.dir, id, file.document, null);
+      return file.path;
+    });
   }
   private async normalizeSavedBlur(legacy: boolean) {
     let draftsChanged = false;
@@ -286,6 +319,7 @@ export class WallpaperStudio {
           this.prune();
           this.watchRoot(root, result.paths);
           await this.saveLibrary();
+          await this.writeThemeIndex();
           return root.count;
         });
       } catch (e) {
@@ -310,6 +344,7 @@ export class WallpaperStudio {
       this.roots.delete(id);
       this.prune();
       await this.saveLibrary();
+      await this.writeThemeIndex();
       this.notify();
     });
   }

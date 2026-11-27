@@ -19,6 +19,7 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
+  Type,
   X,
 } from "lucide-react";
 import {
@@ -31,6 +32,8 @@ import {
 } from "../shared/model";
 import { Preview } from "./Preview";
 import { Controls } from "./Controls";
+import { ThemeWorkspace } from "./ThemeWorkspace";
+import type { ThemeFile } from "../shared/text-theme";
 import appIcon from "../assets/brand/vesper-drift.png";
 import "./studio.css";
 declare global {
@@ -68,6 +71,30 @@ function App() {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Settings>>({});
+  const [themeOpen, setThemeOpen] = useState(false), [themeFile, setThemeFile] = useState<ThemeFile>();
+  const themeRead = useRef(0);
+  function acceptTheme(file: ThemeFile) {
+    ++themeRead.current;
+    setThemeFile(file);
+  }
+  useEffect(() => {
+    setThemeOpen(false);
+    setThemeFile(undefined);
+    if (!selected) return;
+    const read = async () => {
+      const request = ++themeRead.current;
+      try {
+        const next = await window.wallpaper.readTheme(selected);
+        if (request !== themeRead.current) return;
+        setThemeFile(old => old?.document.wallpaperId === selected && old.revision === next.revision ? old
+          : next.error && old?.document.wallpaperId === selected ? { ...next, document: old.document } : next);
+      } catch (e) { if (request === themeRead.current) setNotice(String(e)); }
+    };
+    void read();
+    const timer = setInterval(() => void read(), 1600);
+    window.addEventListener("focus", read);
+    return () => { ++themeRead.current; clearInterval(timer); window.removeEventListener("focus", read); };
+  }, [selected]);
   const initiated = useRef(false),
     version = useRef(0),
     input = useRef<HTMLInputElement>(null);
@@ -134,6 +161,7 @@ function App() {
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (themeOpen) return;
       if (e.ctrlKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         input.current?.focus();
@@ -420,6 +448,9 @@ function App() {
               </span>
               预览工作区
             </div>
+            <div className="workspace-actions">
+            <button className="theme-open" disabled={!item || !!item.unavailable || themeFile?.document.wallpaperId !== selected}
+              onClick={() => setThemeOpen(true)}><Type size={15} />文字主题</button>
             <button
               className="drawer-open"
               onClick={() => setDrawer(!drawer)}
@@ -428,6 +459,7 @@ function App() {
               <SlidersHorizontal size={16} />
               参数
             </button>
+            </div>
           </div>
           {item && current ? (
             <>
@@ -461,12 +493,13 @@ function App() {
                   )}
                   <span>{item.unavailable}</span>
                 </div>
-              ) : (
+              ) : !themeOpen && (
                 <Preview
                   item={item}
                   settings={current}
                   code={code}
                   setCode={setCode}
+                  theme={themeFile?.document.wallpaperId === selected ? themeFile.document : undefined}
                 />
               )}
               <div className="source-info">
@@ -528,6 +561,9 @@ function App() {
           </button>
         </div>
       </footer>
+      {themeOpen && item && current && themeFile?.document.wallpaperId === item.id &&
+        <ThemeWorkspace key={item.id} item={item} settings={current} active={active} file={themeFile}
+          onFile={acceptTheme} onClose={() => setThemeOpen(false)} />}
       {notice && (
         <div role="status" className="toast">
           {notice}

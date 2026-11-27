@@ -25,6 +25,8 @@ await build({
     "desktop/roots.ts",
     "shared/files.ts",
     "shared/model.ts",
+    "shared/theme-files.ts",
+    "shared/window-text-theme.ts",
   ],
   outbase: ".",
   outdir: output,
@@ -47,6 +49,69 @@ const sampleProject = await makeVideoProject(output),
     properties: {},
   };
 test.after(() => rm(output, { recursive: true, force: true }));
+test("主题索引、独立草稿、外部写入与失效 JSON", async () => {
+  const home = path.join(output, "theme-user");
+  const studio = new WallpaperStudio(home, () => {});
+  await studio.open(path.resolve("assets/wallpapers/lakeside-after-rain"));
+  try {
+    await studio.attachRoot(sampleProject);
+    const { wallpapers } = JSON.parse(await readFile(path.join(home, "themes/index.json")));
+    assert.equal(wallpapers.length, 2);
+    const [a, b] = wallpapers;
+    assert.ok(a.preview && a.media);
+    const first = await studio.readTheme(a.id);
+    assert.equal(first.revision, null);
+    const theme = { ...first.document, enabled: true, font: { size: 19 }, colors: { string: "#90CAAC" } };
+    const saved = await studio.saveTheme(a.id, theme, null);
+    assert.deepEqual(saved.document, theme);
+    assert.equal((await studio.readTheme(b.id)).revision, null);
+    assert.equal(await studio.themeForAgent(b.id), path.join(home, "themes", b.themeFile));
+    assert.equal((await studio.readTheme(b.id)).document.enabled, false);
+    await writeFile(first.path, JSON.stringify({ ...theme, font: { family: "Consolas" } }));
+    await assert.rejects(studio.saveTheme(a.id, theme, saved.revision), /重新载入/);
+    await writeFile(first.path, '{"wrong":');
+    assert.ok((await studio.readTheme(a.id)).error);
+    const { checkTheme } = require(path.join(output, "shared/theme-files.cjs"));
+    for (const change of [{ wallpaperId: b.id }, { font: { size: 200 } }, { colors: { keyword: "red" } },
+      { font: { family: ";}" } }, { unknown: true }])
+      assert.throws(() => checkTheme({ ...theme, ...change }, a.id));
+    const broken = await studio.readTheme(a.id);
+    await studio.saveTheme(a.id, theme, broken.revision);
+    assert.equal((await studio.snapshot()).profile, null);
+    assert.throws(() => studio.readTheme("../escape"));
+  } finally { await studio.close(); }
+});
+test("窗口内主题仅还原自己覆盖的值，支持主题范围和独立窗口", async () => {
+  const { WindowTextTheme } = require(path.join(output, "shared/window-text-theme.cjs"));
+  const key = "workbench.colorCustomizations";
+  function windowState() {
+    const values = new Map([["editor.fontSize", 13], [key, { "editor.foreground": "#FFFFFF", "badge.foreground": "#AABBCC" }]]);
+    const service = { read: k => values.get(k), effective: k => k === key ? { "[Example]": {}, ...values.get(k) } : values.get(k),
+      write: async (k, v) => v === undefined ? values.delete(k) : values.set(k, v) };
+    return { values, service, overlay: new WindowTextTheme() };
+  }
+  const a = windowState(), b = windowState();
+  const doc = { enabled: true, font: { size: 21, weight: 600 }, colors: { foreground: "#010203", keyword: "#CCAAFF" } };
+  await a.overlay.apply(a.service, doc);
+  assert.equal(a.values.get("editor.fontSize"), 21);
+  assert.equal(b.values.get("editor.fontSize"), 13);
+  assert.equal(a.values.get(key)["[Example]"]["editor.foreground"], "#010203");
+  assert.equal(a.values.get("editor.semanticTokenColorCustomizations").rules.keyword, "#CCAAFF");
+  a.values.set(key, { ...a.values.get(key), "badge.background": "#345678" });
+  await a.overlay.apply(a.service, { ...doc, font: { family: "Consolas" }, colors: { cursor: "#AABB55" } });
+  assert.equal(a.values.get("editor.fontSize"), 13);
+  assert.equal(a.values.has("editor.fontWeight"), false);
+  assert.equal(a.values.get(key)["editor.foreground"], "#FFFFFF");
+  await a.overlay.apply(a.service);
+  assert.deepEqual(a.values.get(key), { "editor.foreground": "#FFFFFF", "badge.foreground": "#AABBCC", "badge.background": "#345678" });
+  assert.equal(a.values.has("editor.fontFamily"), false);
+  const tokens = "editor.tokenColorCustomizations";
+  a.values.set(tokens, { comments: { fontStyle: "italic" } });
+  await a.overlay.apply(a.service, { ...doc, colors: { comment: "#A0B0C0" } });
+  assert.deepEqual(a.values.get(tokens).comments, { fontStyle: "italic", foreground: "#A0B0C0" });
+  await a.overlay.apply(a.service);
+  assert.deepEqual(a.values.get(tokens).comments, { fontStyle: "italic" });
+});
 test("内置壁纸可直接试播，移动管理器和重新扫描都保留壁纸、草稿和用户选图", async () => {
   const home = path.join(output, "bundled-user");
   const slug = "lakeside-after-rain";
