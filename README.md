@@ -8,7 +8,7 @@
 
 整窗适配支持 **Windows x64 的 VS Code Stable 1.148.0**，安装时会核对具体构建和两个工作台文件的 SHA-256。已在旧版 Connection Wallpaper 中接入这份安装的用户，可以用相同入口升级扩展。扩展 ID、素材库和外观设置沿用旧版。
 
-1. 准备完整的发布目录。从源码开始请先完成下方的「构建」步骤，产物会写入 `release/`。
+1. 从源码开始请先完成下方的「构建」步骤，再把整个 `release/` 复制到源码树以外的日常使用目录。以下步骤均在这份副本中进行。
 2. 双击发布目录中的 **Connect VS Code.cmd**。它会备份工作台原件、启用整窗适配，并把配套 VSIX 安装到日常 VS Code。改动工作台后，VS Code 可能显示安装完整性提示。
 3. 在原窗口按 `Ctrl+Shift+P`，执行 **Developer: Reload Window**。若管理器仍提示窗口尚未载入适配，保存工作，完全退出日常 VS Code，再从原来的快捷方式打开。
 4. 打开 `Vesper Drift-win32-x64/Vesper Drift.exe`。便携版需要保留 EXE 旁的文件。如果旧版管理器正在运行，先正常关闭旧窗口，再打开新版。
@@ -48,7 +48,7 @@ npm.cmd run release
 
 `release/` 中的 `Vesper Drift-win32-x64/` 是便携管理器，`vesper-drift-<版本>.vsix` 是扩展，`daily-adapter/` 和两个 CMD 脚本用于接入与还原。用作日常程序时，先把完整发布目录复制到源码树以外，再从该位置启动。
 
-运行 `npm.cmd start` 或启动 VS Code 扩展开发宿主时，两者默认使用 `%LOCALAPPDATA%\VesperDrift-Dev`。日常安装使用 `%LOCALAPPDATA%\ConnectionWallpaper`。测试可以用 `CONNECTION_WALLPAPER_HOME` 覆盖配置目录。自动化测试按需在临时目录生成几何测试图案。
+运行 `npm.cmd start`、在源码树的 `release/` 中双击 EXE，或启动 VS Code 扩展开发宿主时，默认使用 `%LOCALAPPDATA%\VesperDrift-Dev`。移出源码树的便携版和日常安装的扩展使用 `%LOCALAPPDATA%\ConnectionWallpaper`。测试可以用 `CONNECTION_WALLPAPER_HOME` 覆盖配置目录。自动化测试按需在临时目录生成几何测试图案。
 
 ## 许可证与壁纸素材
 

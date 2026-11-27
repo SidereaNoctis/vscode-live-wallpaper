@@ -27,8 +27,16 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
-const settingsDir = configRoot(!app.isPackaged);
-if (!app.isPackaged || process.env.CONNECTION_WALLPAPER_HOME) {
+// The portable EXE is also a normal development entry point when opened from
+// the checkout's release directory. A copied distribution has no source tree.
+const releaseDir = path.dirname(path.dirname(process.execPath));
+const checkout = path.dirname(releaseDir);
+const inCheckout = path.basename(releaseDir).toLowerCase() === "release"
+  && existsSync(path.join(checkout, "scripts", "build-daily-adapter.mjs"))
+  && existsSync(path.join(checkout, "desktop", "studio.ts"));
+const development = !app.isPackaged || inCheckout;
+const settingsDir = configRoot(development);
+if (development || process.env.CONNECTION_WALLPAPER_HOME) {
   const isolated = path.resolve(settingsDir, "electron");
   mkdirSync(isolated, { recursive: true });
   app.setPath("userData", isolated);

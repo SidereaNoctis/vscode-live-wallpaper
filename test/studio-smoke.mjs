@@ -5,15 +5,20 @@ import { _electron } from "playwright-core";
 import electronPath from "electron";
 import { chooseLibrary, makeVideoProject, patternTitle } from "./media-fixture.mjs";
 await mkdir(".local-test", { recursive: true });
-const home =
-  process.env.CW_TEST_HOME ||
-  (await mkdtemp(path.resolve(".local-test/desktop-smoke-")));
-await mkdir(home, { recursive: true });
-const project = await makeVideoProject(home);
+const sandbox = await mkdtemp(path.resolve(".local-test/desktop-smoke-"));
+const localAppData = path.join(sandbox, "local");
+const packaged = process.env.CW_STUDIO_EXE;
+const checkoutExe = path.resolve("release/Vesper Drift-win32-x64/Vesper Drift.exe");
+const development = !packaged || path.resolve(packaged).toLowerCase() === checkoutExe.toLowerCase();
+const home = process.env.CW_TEST_HOME || path.join(localAppData, development ? "VesperDrift-Dev" : "ConnectionWallpaper");
+const env = { ...process.env, LOCALAPPDATA: localAppData };
+if (process.env.CW_TEST_HOME) env.CONNECTION_WALLPAPER_HOME = home;
+else delete env.CONNECTION_WALLPAPER_HOME;
+const project = await makeVideoProject(sandbox);
 const app = await _electron.launch({
-  executablePath: process.env.CW_STUDIO_EXE || electronPath,
-  args: process.env.CW_STUDIO_EXE ? [] : [process.cwd()],
-  env: { ...process.env, CONNECTION_WALLPAPER_HOME: home },
+  executablePath: packaged || electronPath,
+  args: [...(packaged ? [] : [process.cwd()]), "--user-data-dir=" + path.join(sandbox, "chromium")],
+  env,
   timeout: 35000,
 });
 try {
