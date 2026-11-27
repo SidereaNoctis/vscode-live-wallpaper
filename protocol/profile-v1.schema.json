@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:connection-wallpaper:profile:v1",
+  "title": "Vesper Drift 已应用配置",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "changeId", "enabled", "source", "appearance", "playback"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "changeId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "一次已保存快照的 UUID。消费者比较相等性。"
+    },
+    "windowRouting": {
+      "type": "object",
+      "required": ["target", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/properties/changeId" },
+        "profiles": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/properties/changeId" },
+          "additionalProperties": { "$ref": "#/$defs/windowSnapshot" }
+        }
+      }
+    },
+    "enabled": { "type": "boolean" },
+    "source": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/localSource" }
+      ]
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alpha", "blurPx", "frosted"],
+      "properties": {
+        "alpha": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2 },
+        "blurPx": {
+          "type": "number", "minimum": 0, "maximum": 24, "default": 0,
+          "description": "以 CSS 像素保存。百分制控件写入 0–10，每格 0.1。读取时接受旧版最高 24 的配置。"
+        },
+        "frosted": { "type": "boolean", "default": false }
+      }
+    },
+    "playback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxFps", "pauseWhenUnfocused"],
+      "properties": {
+        "maxFps": { "type": "integer", "minimum": 15, "maximum": 60, "default": 30 },
+        "pauseWhenUnfocused": { "type": "boolean", "default": true }
+      }
+    }
+  },
+  "if": { "properties": { "enabled": { "const": true } } },
+  "then": { "properties": { "source": { "type": "object" } } },
+  "$defs": {
+    "windowSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "changeId", "enabled", "source", "appearance", "playback"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "changeId": { "$ref": "#/properties/changeId" },
+        "enabled": { "type": "boolean" },
+        "source": { "$ref": "#/properties/source" },
+        "appearance": { "$ref": "#/properties/appearance" },
+        "playback": { "$ref": "#/properties/playback" }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": { "properties": { "source": { "type": "object" } } }
+    },
+    "localSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "root", "entry"],
+      "properties": {
+        "kind": { "enum": ["scene", "video"] },
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "用户选择的本地绝对目录，加载时按 Windows 文件系统语义核验。"
+        },
+        "entry": {
+          "type": "string",
+          "minLength": 1,
+          "description": "相对 root 的入口文件。加载方须验证真实路径位于 root 内并且文件存在。"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": { "type": ["boolean", "number", "string"] },
+          "description": "当前 Scene 中由作者声明的属性及用户选定值。"
+        }
+      },
+      "if": { "properties": { "kind": { "const": "video" } } },
+      "then": { "not": { "required": ["properties"] } }
+    }
+  }
+}

@@ -1,0 +1,124 @@
+.monaco-workbench > .connection-wallpaper-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.monaco-workbench.cw-show > .monaco-grid-view {
+  position: relative;
+}
+/* Tint structural surfaces separately so all parts share the same wallpaper coordinates. */
+.monaco-workbench.cw-show {
+  --modern-ui-shell-background: transparent !important;
+  --vscode-modernUI-shellBackground: transparent !important;
+}
+.monaco-workbench.cw-show
+  .part:is(
+    .sidebar,
+    .auxiliarybar,
+    .panel,
+    .activitybar,
+    .titlebar,
+    .statusbar
+  ) {
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-editor-background) 21%,
+    transparent
+  ) !important;
+  background-image: none !important;
+}
+.monaco-workbench.cw-show .part.editor,
+.monaco-workbench.cw-show .part > .content,
+.monaco-workbench.cw-show .part .split-view-view,
+.monaco-workbench.cw-show .editor-group-container,
+.monaco-workbench.cw-show .editor-instance,
+.monaco-workbench.cw-show .monaco-editor,
+.monaco-workbench.cw-show .monaco-editor .margin,
+.monaco-workbench.cw-show
+  .monaco-editor
+  .lines-content.monaco-editor-background,
+.monaco-workbench.cw-show .part .monaco-list,
+.monaco-workbench.cw-show .part .monaco-list-rows,
+.monaco-workbench.cw-show .part .pane-body,
+.monaco-workbench.cw-show .part .pane,
+.monaco-workbench.cw-show .part .terminal-outer-container,
+.monaco-workbench.cw-show .part .terminal-wrapper,
+.monaco-workbench.cw-show .part .terminal-instance,
+.monaco-workbench.cw-show .part .terminal-xterm,
+.monaco-workbench.cw-show .part .xterm-viewport,
+.monaco-workbench.cw-show .part .interactive-session,
+.monaco-workbench.cw-show .part .interactive-list,
+.monaco-workbench.cw-show .part .settings-editor,
+.monaco-workbench.cw-show .part .welcomePage,
+.monaco-workbench.cw-show .part .gettingStartedContainer {
+  background-color: transparent !important;
+}
+.monaco-workbench.cw-show .part .composite.title,
+.monaco-workbench.cw-show .part .title.tabs,
+.monaco-workbench.cw-show .part .editor-group-container > .title,
+.monaco-workbench.cw-show .part .tabs-container,
+.monaco-workbench.cw-show .part .breadcrumbs-control,
+.monaco-workbench.cw-show .part .monaco-breadcrumbs,
+.monaco-workbench.cw-show .part .pane-header,
+.monaco-workbench.cw-show .part .terminal-tabs-container {
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-editor-background) 16%,
+    transparent
+  ) !important;
+}
+.monaco-workbench.cw-show .part.editor .tab {
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-tab-inactiveBackground) 38%,
+    transparent
+  ) !important;
+}
+.monaco-workbench.cw-show .part.editor .tab.active {
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-tab-activeBackground) 60%,
+    transparent
+  ) !important;
+}
+/* Floating-parts themes assign opaque colors to the pane itself and the editor's inner container. */
+.monaco-workbench.cw-show #workbench\.parts\.editor .editor-container,
+.monaco-workbench.cw-show
+  :is(
+    #workbench\.parts\.sidebar,
+    #workbench\.parts\.auxiliarybar,
+    #workbench\.parts\.panel
+  )
+  .pane {
+  background-color: transparent !important;
+}
+.monaco-workbench.cw-show
+  #workbench\.parts\.editor
+  :is(
+    .tabs-and-actions-container,
+    .tabs-container,
+    .editor-group-container > .title
+  ),
+.monaco-workbench.cw-show
+  :is(
+    #workbench\.parts\.sidebar,
+    #workbench\.parts\.auxiliarybar,
+    #workbench\.parts\.panel
+  )
+  :is(.composite.title, .pane-header) {
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-editor-background) 26%,
+    transparent
+  ) !important;
+}
+.monaco-workbench.cw-show #workbench\.parts\.editor .minimap {
+  background-color: transparent !important;
+}
+.monaco-workbench.cw-show
+  #workbench\.parts\.editor
+  .minimap
+  canvas:not(.minimap-decorations-layer) {
+  opacity: 0.58;
+}

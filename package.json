@@ -1,0 +1,38 @@
+{
+  "name": "vesper-drift",
+  "productName": "Vesper Drift",
+  "version": "0.1.4",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:SidereaNoctis/vscode-live-wallpaper",
+  "description": "An animated wallpaper studio for the VS Code workbench",
+  "main": "dist/desktop/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "release": "npm run build && node scripts/build-daily-adapter.mjs && node scripts/release.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "@ffmpeg-installer/win32-x64": "4.1.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/vscode": "1.146.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "ajv": "8.20.0",
+    "electron": "45.5.0",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.81.0",
+    "playwright-core": "1.61.1",
+    "pngjs": "7.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "webwallgl": "3.1.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "connection-wallpaper",
+  "displayName": "Vesper Drift",
+  "description": "在 VS Code 工作台播放你选定的本地动态壁纸，支持透明度、模糊和毛玻璃。",
+  "version": "0.1.4",
+  "icon": "out/vesper-drift.png",
+  "publisher": "connection-wallpaper",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/SidereaNoctis/vscode-live-wallpaper.git" },
+  "engines": { "vscode": "^1.110.0" },
+  "extensionKind": ["ui"],
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.cjs",
+  "contributes": { "commands": [
+    { "command":"connectionWallpaper.preview","title":"打开壁纸预览","category":"Vesper Drift" },
+    { "command":"connectionWallpaper.pause","title":"暂停或恢复本窗口的壁纸","category":"Vesper Drift" },
+    { "command":"connectionWallpaper.status","title":"查看背景状态","category":"Vesper Drift" }
+  ] }
+}

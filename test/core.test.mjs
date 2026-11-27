@@ -1,0 +1,322 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  mkdtemp,
+  mkdir,
+  writeFile,
+  readFile,
+  rm,
+  symlink,
+  copyFile,
+  cp,
+} from "node:fs/promises";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
+import { makeVideoProject } from "./media-fixture.mjs";
+await mkdir(".local-test", { recursive: true });
+const output = await mkdtemp(path.resolve(".local-test/cw-unit-"));
+await build({
+  entryPoints: [
+    "desktop/studio.ts",
+    "desktop/media.ts",
+    "desktop/catalog.ts",
+    "desktop/roots.ts",
+    "shared/files.ts",
+    "shared/model.ts",
+  ],
+  outbase: ".",
+  outdir: output,
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  outExtension: { ".js": ".cjs" },
+});
+const require = createRequire(import.meta.url),
+  { WallpaperStudio } = require(path.join(output, "desktop/studio.cjs"));
+const { discover } = require(path.join(output, "desktop/catalog.cjs")),
+  { mediaResponse } = require(path.join(output, "desktop/media.cjs")),
+  { checkedFile, checkProfile } = require(
+    path.join(output, "shared/files.cjs"),
+  );
+const sampleProject = await makeVideoProject(output),
+  prefs = {
+    appearance: { alpha: 0.2, blurPx: 3, frosted: false },
+    playback: { maxFps: 30, pauseWhenUnfocused: true },
+    properties: {},
+  };
+test.after(() => rm(output, { recursive: true, force: true }));
+test("开发环境、日常环境和显式测试目录各自独立", () => {
+  const { configRoot } = require(path.join(output, "shared/files.cjs"));
+  const previous = process.env.CONNECTION_WALLPAPER_HOME;
+  try {
+    delete process.env.CONNECTION_WALLPAPER_HOME;
+    assert.equal(path.basename(configRoot()), "ConnectionWallpaper");
+    assert.equal(path.basename(configRoot(true)), "VesperDrift-Dev");
+    process.env.CONNECTION_WALLPAPER_HOME = output;
+    assert.equal(configRoot(true), output);
+    assert.equal(configRoot(), output);
+  } finally {
+    if (previous === undefined) delete process.env.CONNECTION_WALLPAPER_HOME;
+    else process.env.CONNECTION_WALLPAPER_HOME = previous;
+  }
+});
+test("百分制的 101 档可往返，普通和毛玻璃模式均能微调", () => {
+  const { blurPercent, blurPixels, effectiveAppearance } = require(path.join(output, "shared/model.cjs"));
+  for (let percent = 0; percent <= 100; percent++) {
+    const px = blurPixels(percent);
+    assert.equal(px, percent / 10);
+    assert.equal(blurPercent(px), percent);
+    for (const frosted of [false, true])
+      assert.equal(effectiveAppearance({ alpha: 1, blurPx: px, frosted }).radius, px);
+  }
+  assert.equal(blurPercent(24), 100);
+});
+test("旧草稿和多窗口配置按实际模糊迁移一次，重新打开保留低档毛玻璃", async () => {
+  const dir = path.join(output, "blur-upgrade");
+  const library = path.join(dir, "library.json"), profile = path.join(dir, "profile.json");
+  const first = new WallpaperStudio(dir, () => {});
+  await first.open();
+  await first.attachRoot(sampleProject);
+  const item = (await first.snapshot()).items[0];
+  await first.apply(item.id, prefs);
+  await first.close();
+  const saved = JSON.parse(await readFile(profile, "utf8"));
+  const catalog = JSON.parse(await readFile(library, "utf8"));
+  delete catalog.blurControl;
+  const oldGlass = { alpha: 0.2, blurPx: 2, frosted: true };
+  catalog.drafts[item.id].appearance = oldGlass;
+  const target = "6b80326a-daee-4e8d-8147-3319f0fd395c";
+  const other = "ef24efba-a918-4d25-b19c-9c7c4a11d06c";
+  saved.appearance.blurPx = 24;
+  saved.windowRouting = { target, profiles: {
+    [target]: { ...saved },
+    [other]: { ...saved, changeId: other, appearance: oldGlass },
+  } };
+  await writeFile(library, JSON.stringify(catalog));
+  await writeFile(profile, JSON.stringify(saved));
+  const upgraded = new WallpaperStudio(dir, () => {});
+  await upgraded.open();
+  const state = await upgraded.snapshot();
+  assert.equal(state.drafts[item.id].appearance.blurPx, 8);
+  const migrated = JSON.parse(await readFile(profile, "utf8"));
+  assert.equal(migrated.appearance.blurPx, 10);
+  assert.equal(migrated.windowRouting.profiles[target].changeId, migrated.changeId);
+  assert.notEqual(migrated.changeId, saved.changeId);
+  assert.equal(migrated.windowRouting.profiles[other].appearance.blurPx, 8);
+  await upgraded.edit(item.id, { ...prefs, appearance: { ...oldGlass, blurPx: 0.1 } }, true);
+  const revision = (await upgraded.snapshot()).profile.changeId;
+  await upgraded.close();
+  const reopened = new WallpaperStudio(dir, () => {});
+  await reopened.open();
+  const current = await reopened.snapshot();
+  assert.equal(current.drafts[item.id].appearance.blurPx, 0.1);
+  assert.equal(current.profile.appearance.blurPx, 0.1);
+  assert.equal(current.profile.changeId, revision);
+  await reopened.close();
+});
+test("空库启动，并在升级时找回旧配置已引用的本地视频及草稿", async () => {
+  const dir = path.join(output, "rename-user");
+  const oldRoot = path.join(output, "Vesper Drift-win32-x64/resources/app/assets/demo");
+  await cp(sampleProject, oldRoot, { recursive: true });
+  const old = new WallpaperStudio(dir, () => {});
+  await old.open();
+  assert.deepEqual((await old.snapshot()).items, []);
+  await old.attachRoot(oldRoot);
+  const oldItem = (await old.snapshot()).items[0];
+  await old.apply(oldItem.id, prefs);
+  await old.close();
+  const file = path.join(dir, "profile.json");
+  const index = path.join(dir, "library.json");
+  const library = JSON.parse(await readFile(index, "utf8"));
+  await writeFile(index, JSON.stringify({ ...library, items: [], roots: [] }));
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  const target = "295ee48a-e087-4255-aa94-04755eb70beb";
+  saved.windowRouting = { target, profiles: { [target]: { ...saved } } };
+  await writeFile(file, JSON.stringify(saved));
+  const next = new WallpaperStudio(dir, () => {});
+  await next.open();
+  const state = await next.snapshot();
+  const restored = JSON.parse(await readFile(file, "utf8"));
+  checkProfile(restored);
+  assert.equal(state.activeId, state.items[0].id);
+  assert.deepEqual(state.drafts[state.activeId], prefs);
+  assert.equal(state.activeId, oldItem.id);
+  assert.equal(state.items[0].origin, "project");
+  assert.deepEqual(restored.appearance, saved.appearance);
+  assert.deepEqual(restored, saved);
+  await next.close();
+});
+test("素材边界、场景清单入口与视频 Range", async () => {
+  const folder = path.join(output, "project");
+  await mkdir(folder);
+  await writeFile(
+    path.join(folder, "project.json"),
+    JSON.stringify({
+      title: "场景",
+      type: "scene",
+      file: "scene.json",
+      general: { properties: { tint: { type: "color", value: "1 0 0" } } },
+    }),
+  );
+  await writeFile(path.join(folder, "scene.pkg"), "PKG");
+  const scene = await discover(folder);
+  assert.equal(scene.entry, "scene.pkg");
+  assert.equal(scene.fields.length, 1);
+  await assert.rejects(checkedFile(folder, "../desktop/studio.cjs"));
+  await assert.rejects(checkedFile(folder, "D:\\outside.mp4"));
+  const junction = path.join(folder, "elsewhere");
+  await symlink(sampleProject, junction, "junction");
+  await assert.rejects(checkedFile(folder, "elsewhere/pattern.mp4"));
+  const item = await discover(sampleProject),
+    items = new Map([[item.id, item]]);
+  const response = await mediaResponse(
+    new Request("wallasset://library/" + item.id + "/media", {
+      headers: { Range: "bytes=2-9" },
+    }),
+    items,
+  );
+  assert.equal(response.status, 206);
+  assert.deepEqual(
+    Buffer.from(await response.arrayBuffer()),
+    (await readFile(path.join(sampleProject, item.entry))).subarray(2, 10),
+  );
+  const invalid = await mediaResponse(
+    new Request("wallasset://library/" + item.id + "/media", {
+      headers: { Range: "bytes=999999999999-" },
+    }),
+    items,
+  );
+  assert.equal(invalid.status, 416);
+});
+test("草稿、并发调参、退出刷新和断开 GUI 后的配置恢复", async () => {
+  const dir = path.join(output, "user"),
+    studio = new WallpaperStudio(dir, () => {});
+  await studio.open();
+  await studio.attachRoot(sampleProject);
+  const sample = (await studio.snapshot()).items[0];
+  await studio.edit(sample.id, prefs, true);
+  await assert.rejects(readFile(path.join(dir, "profile.json")));
+  await studio.apply(sample.id, prefs);
+  const first = (await studio.snapshot()).profile;
+  const other = await discover(path.join(sampleProject, "pattern.mp4"));
+  assert.equal(other.id, sample.id);
+  const media = path.join(output, "library");
+  await mkdir(media);
+  const file = path.join(media, "other.webm");
+  await writeFile(file, "video");
+  const second = await discover(file);
+  await studio.attachRoot(media);
+  await studio.edit(
+    second.id,
+    { ...prefs, appearance: { ...prefs.appearance, alpha: 0.9 } },
+    true,
+  );
+  assert.equal((await studio.snapshot()).profile.changeId, first.changeId);
+  await Promise.all(
+    [0.3, 0.4, 0.57].map((alpha) =>
+      studio.edit(
+        sample.id,
+        { ...prefs, appearance: { ...prefs.appearance, alpha } },
+        false,
+      ),
+    ),
+  );
+  await studio.flush();
+  const profile = JSON.parse(
+    await readFile(path.join(dir, "profile.json"), "utf8"),
+  );
+  checkProfile(profile);
+  assert.equal(profile.appearance.alpha, 0.57);
+  assert.notEqual(profile.changeId, first.changeId);
+  const resumed = new WallpaperStudio(dir, () => {});
+  await resumed.open();
+  assert.equal((await resumed.snapshot()).activeId, sample.id);
+  await resumed.disable();
+  const off = (await resumed.snapshot()).profile;
+  assert.equal(off.enabled, false);
+  assert.equal(off.source.entry, sample.entry);
+  await assert.rejects(
+    resumed.apply(sample.id, {
+      ...prefs,
+      appearance: { ...prefs.appearance, alpha: 3 },
+    }),
+  );
+  assert.equal((await resumed.snapshot()).profile.changeId, off.changeId);
+  await studio.close();
+  await resumed.close();
+});
+test("安装目录关联跨盘工坊、封面、媒体目录变动、重叠目录与重启", async () => {
+  const steam = path.join(output, "Steam"),
+    apps = path.join(steam, "steamapps"),
+    second = path.join(output, "another-library");
+  const engine = path.join(apps, "common/wallpaper_engine"),
+    own = path.join(engine, "projects/myprojects/author");
+  const workshop = path.join(second, "steamapps/workshop/content/431960"),
+    work = path.join(workshop, "1001");
+  await Promise.all([
+    mkdir(own, { recursive: true }),
+    mkdir(work, { recursive: true }),
+  ]);
+  await writeFile(
+    path.join(apps, "libraryfolders.vdf"),
+    '"libraryfolders" { "1" { "path" "' +
+      second.replaceAll("\\", "\\\\") +
+      '" } }',
+  );
+  await writeFile(
+    path.join(own, "project.json"),
+    JSON.stringify({
+      type: "web",
+      file: "index.html",
+      title: "网页作品",
+      preview: "custom.jpeg",
+    }),
+  );
+  await copyFile(path.join(sampleProject, "preview.jpg"), path.join(own, "custom.jpeg"));
+  await writeFile(
+    path.join(work, "project.json"),
+    JSON.stringify({ type: "scene", file: "scene.json", title: "粒子" }),
+  );
+  await writeFile(path.join(work, "scene.pkg"), "PKG");
+  await writeFile(path.join(work, "preview.gif"), "GIF");
+  const config = path.join(output, "root-state"),
+    studio = new WallpaperStudio(config, () => {});
+  await studio.open();
+  assert.equal(await studio.attachRoot(engine), 2);
+  assert.equal(await studio.attachRoot(workshop), 1);
+  let state = await studio.snapshot();
+  assert.equal(state.roots.length, 2);
+  assert.equal(state.items.length, 2);
+  assert(state.items.find((i) => i.title === "网页作品").unavailable);
+  assert(state.items.find((i) => i.title === "粒子").preview);
+  assert(state.items.find((i) => i.title === "网页作品").preview);
+  assert.equal(state.profile, null);
+  const nested = path.join(workshop, "added/album");
+  await mkdir(nested, { recursive: true });
+  await writeFile(path.join(nested, "clip.mp4"), "demo");
+  await writeFile(path.join(nested, "clip.webp"), "cover");
+  for (
+    let n = 0;
+    n < 40 &&
+    !(await studio.snapshot()).items.some((i) => i.entry === "clip.mp4");
+    n++
+  )
+    await new Promise((r) => setTimeout(r, 100));
+  state = await studio.snapshot();
+  assert(
+    state.items.find((i) => i.entry === "clip.mp4")?.preview,
+    "new subscriptions indexed while running",
+  );
+  await studio.close();
+  await rm(path.join(nested, "clip.mp4"));
+  const restored = new WallpaperStudio(config, () => {});
+  await restored.open();
+  await restored.rescan();
+  state = await restored.snapshot();
+  assert.equal(state.items.length, 2);
+  await restored.removeRoot(state.roots.find((r) => r.path === engine).id);
+  assert.equal((await restored.snapshot()).items.length, 1);
+  assert.equal(await readFile(path.join(work, "scene.pkg"), "utf8"), "PKG");
+  await restored.close();
+});
