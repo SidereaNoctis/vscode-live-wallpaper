@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   Blocks,
   Code2,
@@ -33,9 +33,13 @@ function SampleLines({ theme }: { theme?: TextTheme }) {
     <div>{line(6)}{"}"}</div>
   </div>;
 }
+function interfaceStyle(theme?: TextTheme): CSSProperties {
+  const face = theme?.enabled ? theme.workbench : undefined;
+  return { fontFamily: face?.family, fontWeight: face?.weight };
+}
 function CodeSample({ theme }: { theme?: TextTheme }) {
   return (
-    <div className="code-sample mini-workbench">
+    <div className="code-sample mini-workbench" style={interfaceStyle(theme)}>
       <div className="mini-title">
         <Code2 size={13} /> Visual Studio Code
       </div>
@@ -125,7 +129,12 @@ export function Preview({
     <div className={"preview-frame" + (specimen ? " specimen" : "")} ref={frame}>
       <div className="screen">
         <div className="wall-layer" ref={host} />
-        {specimen ? <div className="specimen-page"><SampleLines theme={theme} /></div> : code && <CodeSample theme={theme} />}
+        {specimen ? <>
+          <div className="specimen-chrome" style={interfaceStyle(theme)}>
+            <span><Files size={13}/>资源管理器</span><span><FileCode2 size={13}/>landscape.ts</span>
+          </div>
+          <div className="specimen-page"><SampleLines theme={theme} /></div>
+        </> : code && <CodeSample theme={theme} />}
         {!specimen && <div className="preview-tools">
           <div className="segmented">
             <button aria-pressed={!code} onClick={() => setCode(false)}>

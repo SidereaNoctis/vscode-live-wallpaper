@@ -274,8 +274,12 @@ exports.run = async function () {
     const gutter = () => page.locator(".monaco-workbench").first().evaluate(el =>
       getComputedStyle(el).getPropertyValue("--vscode-editorLineNumber-foreground").trim().toLowerCase());
     const originalFont = await font(), originalGutter = await gutter();
+    const tabLabel = page.locator(".part.editor .tab.active .label-name").first();
+    const uiFace = () => tabLabel.evaluate(el => [getComputedStyle(el).fontFamily, getComputedStyle(el).fontWeight]);
+    const originalUI = await uiFace();
     const theme = { version: 1, wallpaperId: themeId, enabled: true,
       font: { family: "Courier New", size: 23, weight: 600, lineHeight: 34 },
+      workbench: { family: "Microsoft YaHei UI, sans-serif", weight: 700 },
       colors: { lineNumber: "#DEA123", string: "#66DDAA", keyword: "#EE99BB" } };
     await fs.writeFile(themeFile, JSON.stringify(theme));
     await until(async () => await font() === "23px" && await gutter() === "#dea123", "agent JSON updates live Monaco font and gutter");
@@ -283,12 +287,23 @@ exports.run = async function () {
       !el.children.length && el.textContent.includes("Aurora") && getComputedStyle(el).color === "rgb(102, 221, 170)")), "actual TextMate string color");
     assert.equal(await lines.evaluate(el => getComputedStyle(el).lineHeight), "34px");
     assert.match(await lines.evaluate(el => getComputedStyle(el).fontFamily), /Courier New/);
+    const revision = crypto.createHash("sha256").update(JSON.stringify(theme)).digest("hex");
+    await until(() => api.session().appliedTextTheme?.revision === revision, "window acknowledged the exact theme document");
+    const [interfaceFamily, interfaceWeight] = await uiFace();
+    assert.match(interfaceFamily, /Microsoft YaHei UI/);
+    assert.equal(interfaceWeight, "700");
+    assert.equal(await lines.evaluate(el => getComputedStyle(el).fontWeight), "600");
+    const statusText = page.locator(".part.statusbar .statusbar-item-label").first();
+    assert.equal(await statusText.evaluate(el => getComputedStyle(el).fontWeight), "700");
+    assert.match(await page.locator(".codicon").first().evaluate(el => getComputedStyle(el, "::before").fontFamily), /codicon/i);
     await fs.writeFile(themeFile, "{bad");
     await until(() => api.session().reason?.includes("文字主题文件无效"), "invalid JSON reported");
     assert.equal(await font(), "23px");
-    await fs.writeFile(themeFile, JSON.stringify({ ...theme, font: { size: 19 } }));
+    assert.equal(api.session().appliedTextTheme.revision, revision);
+    await fs.writeFile(themeFile, JSON.stringify({ ...theme, workbench: undefined, font: { size: 19 } }));
     await until(async () => await font() === "19px" && !api.session().reason, "valid JSON recovers after malformed edit");
     assert.equal(api.session().appliedChangeId, latest.changeId);
+    assert.deepEqual(await uiFace(), originalUI);
     assert.equal(await background.locator("iframe").getAttribute("src"), first);
     const secondRoot = path.join(cfg, "second-wallpaper");
     await fs.mkdir(secondRoot);
@@ -335,6 +350,8 @@ exports.run = async function () {
     );
     assert.equal(await font(), originalFont);
     assert.equal(await gutter(), originalGutter);
+    assert.deepEqual(await uiFace(), originalUI);
+    assert.equal(api.session().appliedTextTheme, undefined);
     assert.equal(await fs.readFile(process.env.CW_TEST_PREFERENCES, "utf8"), originalSettings);
     if (process.env.CW_TEST_SCENE) {
       const scene = await write({

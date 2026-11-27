@@ -14,10 +14,19 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "family": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f;{}]+$", "description": "已安装的编辑器字体，可以用逗号列出回退字体。" },
+        "family": { "$ref": "#/$defs/family" },
         "size": { "type": "integer", "minimum": 8, "maximum": 48, "description": "字号，单位为 px。" },
-        "weight": { "type": "integer", "minimum": 100, "maximum": 900, "multipleOf": 100, "description": "字重，400 为常规，700 为粗体。" },
+        "weight": { "$ref": "#/$defs/weight" },
         "lineHeight": { "type": "integer", "minimum": 8, "maximum": 96, "description": "行高，单位为 px。" }
+      }
+    },
+    "workbench": {
+      "type": "object",
+      "description": "此壁纸下的 VS Code 工作台界面字体，作用于菜单、资源管理器、文件标签和状态栏等文字。",
+      "additionalProperties": false,
+      "properties": {
+        "family": { "$ref": "#/$defs/family" },
+        "weight": { "$ref": "#/$defs/weight" }
       }
     },
     "colors": {
@@ -37,5 +46,9 @@
       }
     }
   },
-  "$defs": { "color": { "type": "string", "pattern": "^#[a-fA-F0-9]{6}$" } }
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[a-fA-F0-9]{6}$" },
+    "family": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f;{}]+$", "description": "已安装的本机字体，可以用逗号列出回退字体。" },
+    "weight": { "type": "integer", "minimum": 100, "maximum": 900, "multipleOf": 100, "description": "字重，400 为常规，700 为粗体。" }
+  }
 }

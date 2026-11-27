@@ -78,6 +78,7 @@ export interface Session {
   lastSeen: string;
   seenChangeId: string | null;
   appliedChangeId: string | null;
+  appliedTextTheme?: { wallpaperId: string; revision: string };
   status: Status;
   reason?: string;
   appRoot?: string;

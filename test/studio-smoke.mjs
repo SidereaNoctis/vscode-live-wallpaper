@@ -39,6 +39,13 @@ try {
   const size = design.getByRole("spinbutton", { name: "字号（px）" });
   await size.fill("18");
   await design.getByLabel("字体族").fill("Consolas");
+  await design.getByRole("button", { name: "工作台界面", exact: true }).click();
+  await design.getByLabel("字体族").fill("Microsoft YaHei UI");
+  await design.getByRole("button", { name: "加粗工作台文字" }).click();
+  assert.equal(await design.locator(".specimen-chrome").evaluate(el => getComputedStyle(el).fontWeight), "700");
+  assert.equal(await design.locator(".specimen-page .code-lines").evaluate(el => getComputedStyle(el).fontWeight), "400");
+  await design.getByRole("button", { name: "代码编辑器", exact: true }).click();
+  assert.equal(await design.getByLabel("字体族").inputValue(), "Consolas");
   await design.getByRole("button", { name: "配色", exact: true }).click();
   await design.getByLabel("配色预设").selectOption({ label: "湖上薄暮" });
   await design.getByRole("textbox", { name: "关键字", exact: true }).fill("#FFBADD");
@@ -48,6 +55,7 @@ try {
   const theme = JSON.parse(await readFile(designFile, "utf8"));
   assert.equal(theme.colors.keyword, "#FFBADD");
   assert.equal(theme.font.size, 18);
+  assert.deepEqual(theme.workbench, { family: "Microsoft YaHei UI", weight: 700 });
   await page.screenshot({ path: path.join(sandbox, "text-theme-wide.png"), scale: "css" });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 650));
   assert(await design.evaluate(el => el.scrollWidth <= el.clientWidth));

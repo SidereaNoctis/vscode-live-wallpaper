@@ -15,7 +15,7 @@ import {
   sourceFile,
 } from "../../shared/files";
 import { prepareThemes, readTheme } from "../../shared/theme-files";
-import type { TextTheme } from "../../shared/text-theme";
+import type { ThemeFile } from "../../shared/text-theme";
 import {
   defaults,
   frostedPresetPx,
@@ -40,7 +40,7 @@ export async function activate(context: vscode.ExtensionContext) {
   await fs.mkdir(path.join(dir, "sessions"), { recursive: true });
   const themeFolder = await prepareThemes(dir);
   let themeWatcher: FSWatcher | undefined, watchedId: string | undefined;
-  let lastValidTheme: TextTheme | undefined;
+  let lastValidTheme: ThemeFile | undefined;
   let state: Session = {
     schemaVersion: 1,
     instanceId,
@@ -183,8 +183,9 @@ export async function activate(context: vscode.ExtensionContext) {
       const themeFile = themeId ? await readTheme(dir, themeId) : undefined;
       if (read !== readVersion || disposed) return;
       watchedId = themeId;
-      if (!themeFile?.error) lastValidTheme = themeFile?.document;
-      const theme = lastValidTheme?.wallpaperId === themeId ? lastValidTheme : undefined;
+      if (!themeFile?.error) lastValidTheme = themeFile;
+      const activeTheme = lastValidTheme?.document.wallpaperId === themeId ? lastValidTheme : undefined;
+      const theme = activeTheme?.document;
       const playing = isPlaying(raw);
       const signature = [raw.changeId, key, playing, themeFile?.revision].join("/");
       if (!force && signature === lastSignature) return;
@@ -253,8 +254,13 @@ export async function activate(context: vscode.ExtensionContext) {
       }
       lastGood = raw;
       lastFile = location;
+      const needsInterface = theme?.workbench?.family !== undefined || theme?.workbench?.weight !== undefined;
+      const supported = (result.textThemeVersion ?? 0) >= (needsInterface ? 2 : 1);
+      state.appliedTextTheme = theme?.enabled && supported && activeTheme?.revision &&
+        (result.status === "shown" || result.status === "paused")
+        ? { wallpaperId: theme.wallpaperId, revision: activeTheme.revision } : undefined;
       const reason = themeFile?.error ? "文字主题文件无效：" + themeFile.error
-        : theme?.enabled && result.textThemeVersion !== 1 ? "当前适配器需要升级到 0.2.0 才能应用文字主题" : undefined;
+        : theme?.enabled && !supported ? "请使用新版 Connect VS Code.cmd 接入并重新加载窗口，以应用完整的文字主题。" : undefined;
       set(result.status, reason, raw.changeId);
     } catch (e) {
       if (read !== readVersion || turn !== epoch || disposed) return;

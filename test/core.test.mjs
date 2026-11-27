@@ -73,7 +73,7 @@ test("主题索引、独立草稿、外部写入与失效 JSON", async () => {
     assert.ok((await studio.readTheme(a.id)).error);
     const { checkTheme } = require(path.join(output, "shared/theme-files.cjs"));
     for (const change of [{ wallpaperId: b.id }, { font: { size: 200 } }, { colors: { keyword: "red" } },
-      { font: { family: ";}" } }, { unknown: true }])
+      { font: { family: ";}" } }, { workbench: { weight: 350 } }, { workbench: { size: 22 } }, { unknown: true }])
       assert.throws(() => checkTheme({ ...theme, ...change }, a.id));
     const broken = await studio.readTheme(a.id);
     await studio.saveTheme(a.id, theme, broken.revision);

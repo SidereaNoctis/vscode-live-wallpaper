@@ -42,7 +42,7 @@ interface Request {
 type Result = {
   status: "shown" | "paused" | "disabled" | "superseded" | "error" | "waiting";
   reason?: string;
-  textThemeVersion?: 1;
+  textThemeVersion?: 2;
 };
 interface Surface {
   node: HTMLElement;
@@ -56,11 +56,22 @@ let generation = 0;
 let latest: Request | undefined;
 let observed = false;
 const windowTheme = new WindowTextTheme();
+function setWorkbenchTypeface(guard: HTMLElement, theme?: TextTheme) {
+  const face = theme?.enabled ? theme.workbench : undefined;
+  for (const property of ["family", "weight"] as const) {
+    const value = face?.[property];
+    const variable = "--cw-ui-font-" + property;
+    if (value !== undefined) guard.style.setProperty(variable, String(value));
+    else guard.style.removeProperty(variable);
+    guard.classList.toggle("cw-ui-" + property, value !== undefined);
+  }
+}
 function release(surface: Surface) {
   surface.pending?.finish({ status: "superseded" });
   surface.view.dispose();
   surface.node.remove();
   surface.guard.classList.remove("cw-show");
+  setWorkbenchTypeface(surface.guard);
   surfaces.delete(surface.guard);
 }
 function requestFrame(s: Surface, req: Request) {
@@ -141,7 +152,7 @@ CommandsRegistry.registerCommand(
       }
       setWallpaperVisible(false);
       await windowTheme.apply(windowSettings);
-      return { status: "disabled", textThemeVersion: 1 };
+      return { status: "disabled", textThemeVersion: 2 };
     }
     if (!req.file || !/\.(?:pkg|webm|mp4|m4v|mov|ogv)$/i.test(req.file)) {
       return { status: "error", reason: "不支持此素材入口" };
@@ -238,7 +249,9 @@ CommandsRegistry.registerCommand(
     const result = results.find((r) => r.status === "error") || results[0];
     if (result.status === "shown" || result.status === "paused") {
       await windowTheme.apply(windowSettings, req.textTheme);
+      if (turn !== generation) return { status: "superseded" };
+      for (const guard of guards) setWorkbenchTypeface(guard, req.textTheme);
     }
-    return { ...result, textThemeVersion: 1 };
+    return { ...result, textThemeVersion: 2 };
   },
 );

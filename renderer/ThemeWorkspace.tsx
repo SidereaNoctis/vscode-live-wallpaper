@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Braces, Check, Code2, Copy, FolderOpen, Palette, RotateCcw, Type, X } from "lucide-react";
+import { Bold, Braces, Check, Code2, Copy, FolderOpen, Palette, RotateCcw, Type, X } from "lucide-react";
 import type { Item, Settings } from "../shared/model";
 import { colorLabels, type TextTheme, type ThemeColors, type ThemeColor, type ThemeFile, type ThemeFont } from "../shared/text-theme";
 import { Preview } from "./Preview";
@@ -31,6 +31,9 @@ export function ThemeWorkspace({ item, settings, file, active, onFile, onClose }
   const dialog = useRef<HTMLDialogElement>(null);
   const [base, setBase] = useState(file), [draft, setDraft] = useState(file.document);
   const [tab, setTab] = useState<(typeof tabs)[number]["name"]>("字体");
+  const [fontScope, setFontScope] = useState<"font" | "workbench">("font");
+  const editorFont = fontScope === "font";
+  const face: ThemeFont = draft[fontScope] || {};
   const [busy, setBusy] = useState(false), [discard, setDiscard] = useState(false);
   const [message, setMessage] = useState("");
   const dirty = !same(draft, base.document);
@@ -44,7 +47,7 @@ export function ThemeWorkspace({ item, settings, file, active, onFile, onClose }
   }, [file, base, dirty]);
   function change(next: TextTheme) { setDraft(next); setDiscard(false); setMessage(""); }
   function font<K extends keyof ThemeFont>(key: K, value: ThemeFont[K]) {
-    change({ ...draft, font: withField(draft.font || {}, key, value) });
+    change({ ...draft, [fontScope]: withField(face, key, value) });
   }
   function color(key: ThemeColor, value?: string) {
     change({ ...draft, colors: withField(draft.colors || {}, key, value) });
@@ -105,21 +108,31 @@ export function ThemeWorkspace({ item, settings, file, active, onFile, onClose }
           {tabs.map(({name, icon: Icon}) => <button key={name} aria-pressed={tab === name}
             onClick={() => setTab(name)}><Icon size={15}/>{name}</button>)}
         </div>
-        {tab === "字体" && <fieldset disabled={!draft.enabled} className="theme-fields">
-          <label className="theme-input">字体族<input list="editor-fonts" value={draft.font?.family || ""} maxLength={200}
-            placeholder="继承编辑器字体" onChange={e => font("family", e.target.value || undefined)}/></label>
-          <datalist id="editor-fonts">{["Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Sarasa Mono SC"].map(name => <option key={name} value={name}/>)}</datalist>
-          <p className="theme-hint">可输入本机字体，用英文逗号排列备用字体。</p>
-          <div className="theme-metrics">
+        {tab === "字体" && <>
+          <div className="font-scope" role="group" aria-label="字体作用范围">
+            <button aria-pressed={editorFont} onClick={() => setFontScope("font")}>代码编辑器</button>
+            <button aria-pressed={!editorFont} onClick={() => setFontScope("workbench")}>工作台界面</button>
+          </div>
+          <fieldset disabled={!draft.enabled} className="theme-fields">
+          <label className="theme-input">字体族<input list="theme-font-list" value={face.family || ""} maxLength={200}
+            placeholder={editorFont ? "继承编辑器字体" : "继承工作台系统字体"} onChange={e => font("family", e.target.value || undefined)}/></label>
+          <datalist id="theme-font-list">{(editorFont ? ["Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Sarasa Mono SC"]
+            : ["Microsoft YaHei UI", "Segoe UI", "Segoe UI Variable Text", "Microsoft JhengHei UI"]).map(name => <option key={name} value={name}/>)}</datalist>
+          <p className="theme-hint">{editorFont ? "可输入本机字体，用英文逗号排列备用字体。" : "用于资源管理器、标签、菜单和状态栏。可用英文逗号列出备用字体。"}</p>
+          {editorFont && <div className="theme-metrics">
             <label className="theme-input">字号（px）<input type="number" min={8} max={48} placeholder="继承"
               value={draft.font?.size ?? ""} onChange={e => font("size", e.target.value === "" ? undefined : Number(e.target.value))}/></label>
             <label className="theme-input">行高（px）<input type="number" min={8} max={96} placeholder="继承"
               value={draft.font?.lineHeight ?? ""} onChange={e => font("lineHeight", e.target.value === "" ? undefined : Number(e.target.value))}/></label>
-          </div>
-          <label className="theme-input">字重<select value={draft.font?.weight ?? ""} onChange={e => font("weight", Number(e.target.value) || undefined)}>
-            <option value="">继承编辑器字重</option>{[100,200,300,400,500,600,700,800,900].map(n =>
+          </div>}
+          <div className="font-weight-row">
+          <label className="theme-input">字重<select value={face.weight ?? ""} onChange={e => font("weight", Number(e.target.value) || undefined)}>
+            <option value="">继承{editorFont ? "编辑器" : "工作台"}字重</option>{[100,200,300,400,500,600,700,800,900].map(n =>
               <option key={n} value={n}>{n}{n === 400 ? " · 常规" : n === 700 ? " · 粗体" : ""}</option>)}</select></label>
-        </fieldset>}
+          <button type="button" disabled={face.weight === 700} onClick={() => font("weight", 700)}
+            aria-label={editorFont ? "加粗代码文字" : "加粗工作台文字"}><Bold size={14}/>加粗</button>
+          </div>
+        </fieldset></>}
         {tab === "配色" && <fieldset disabled={!draft.enabled} className="theme-fields">
           <label className="theme-input">配色预设<select value="" onChange={e => change({ ...draft, colors: { ...palettes[e.target.value] } })}>
             <option value="" disabled>选择一组起始配色…</option>{Object.keys(palettes).map(name => <option key={name}>{name}</option>)}</select></label>

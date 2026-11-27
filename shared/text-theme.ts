@@ -1,7 +1,9 @@
-export interface ThemeFont {
+export interface Typeface {
   family?: string;
-  size?: number;
   weight?: number;
+}
+export interface ThemeFont extends Typeface {
+  size?: number;
   lineHeight?: number;
 }
 
@@ -18,6 +20,7 @@ export interface TextTheme {
   wallpaperId: string;
   enabled: boolean;
   font?: ThemeFont;
+  workbench?: Typeface;
   colors?: ThemeColors;
 }
 export interface ThemeFile {

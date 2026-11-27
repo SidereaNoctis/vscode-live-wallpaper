@@ -2,7 +2,7 @@
   "name": "connection-wallpaper",
   "displayName": "Vesper Drift",
   "description": "在 VS Code 工作台播放本地动态壁纸，为每张壁纸设置独立的编辑器字体、语法颜色和背景效果。",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "out/vesper-drift.png",
   "publisher": "connection-wallpaper",
   "license": "MIT",

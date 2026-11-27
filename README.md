@@ -35,11 +35,12 @@
 
 | 分组 | 可调整的内容 |
 | --- | --- |
-| 字体 | 本机字体族及备用字体、字号 8–48 px、字重 100–900、行高 8–96 px |
+| 字体 → 代码编辑器 | 等宽字体及备用字体、字号 8–48 px、字重 100–900、行高 8–96 px |
+| 字体 → 工作台界面 | 资源管理器、菜单、文件标签和状态栏的字体族及字重。点击「加粗」设置为 700 |
 | 编辑器 | 正文、行号、光标、选区。选区以约三分之一的不透明度显示 |
 | 语法高亮 | 注释、关键字、字符串、数值、函数及方法、类型 |
 
-点 **保存主题**。正在显示这张壁纸的窗口会同步更新，其他作品可以各自配色。字体留空或点击颜色右侧的还原按钮会继承编辑器原值。关闭专属主题并保存可以保留设计，停用背景会恢复编辑器原样。升级至 **0.2.0** 时，从新版发布目录运行一次 **Connect VS Code.cmd** 并重载 VS Code 窗口。
+点 **保存主题**。正在显示这张壁纸的窗口会同步更新，其他作品可以各自配色。字体留空或点击颜色右侧的还原按钮会继承原值。关闭专属主题并保存可以保留设计，停用背景会恢复编辑器原样。使用 **0.2.1** 的工作台字体时，从新版发布目录运行一次 **Connect VS Code.cmd** 并重载 VS Code 窗口。
 
 正文和语法配色作用于代码编辑器。管理器的样张用于选色，各语言实际的高亮范围由 VS Code 的语法和语言扩展提供，显式的细粒度规则仍按 VS Code 的优先级生效。[VS Code 主题设置](https://code.visualstudio.com/docs/configure/themes#_customizing-a-color-theme)
 
@@ -51,7 +52,7 @@
 
 > 参考这张壁纸的封面，把注释调亮一些，字符串改为低饱和度绿色，保留我设过的字体和其他颜色。
 
-人和 Agent 编辑同一份 UTF-8 JSON。下面是一个只覆盖三项的例子，将 `wallpaperId` 替换为索引里的实际 ID，保存至对应的 `themeFile`。首次使用可以直接创建该文件。每个字段的名称、取值范围及说明均可从同目录的 JSON Schema 离线读取。[主题 Schema](protocol/text-theme-v1.schema.json)
+人和 Agent 编辑同一份 UTF-8 JSON。`font` 控制代码文字，`workbench` 控制工作台界面文字。将示例中的 `wallpaperId` 替换为索引里的实际 ID，保存至对应的 `themeFile`。首次使用可以直接创建该文件。在线窗口的 `sessions/<窗口ID>.json` 会在应用成功后记录 `appliedTextTheme.wallpaperId` 和文件内容的 SHA-256 修订值 `revision`。[主题 Schema](protocol/text-theme-v1.schema.json)
 
 ```json
 {
@@ -60,6 +61,7 @@
   "wallpaperId": "0123456789abcdef01234567",
   "enabled": true,
   "font": { "size": 16 },
+  "workbench": { "family": "Segoe UI, Microsoft YaHei UI, sans-serif", "weight": 700 },
   "colors": { "comment": "#ACBEB0", "string": "#B3D6AC" }
 }
 ```

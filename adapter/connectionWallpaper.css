@@ -122,3 +122,19 @@
   canvas:not(.minimap-decorations-layer) {
   opacity: 0.58;
 }
+.monaco-workbench.cw-ui-family {
+  /* VS Code's :lang() rule selects the platform UI family on this same element. */
+  font-family: var(--cw-ui-font-family) !important;
+}
+.monaco-workbench.cw-ui-weight,
+.monaco-workbench.cw-ui-weight :is(
+  .part > .title .title-label h2,
+  .pane-header .title,
+  .part.titlebar .window-title,
+  .part.editor .tab-label .label-name,
+  .part.sidebar .monaco-list-row .label-name,
+  .part.statusbar .statusbar-item-label,
+  .quick-input-widget .label-name
+) {
+  font-weight: var(--cw-ui-font-weight);
+}
