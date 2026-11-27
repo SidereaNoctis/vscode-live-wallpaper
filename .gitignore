@@ -1,23 +1,4 @@
-node_modules/
-dist/
-release/
-.vscode-test/
-.local-test/
-extension/out/
-*.tsbuildinfo
-*.vsix
-npm-debug.log*
-extension/LICENSE
-
-# Local libraries, user settings, build evidence and wallpaper media
-.env
-.env.*
-assets/demo/
-docs/previews/
-workshop/
-sessions/
-library.json
-profile.json
+# Wallpaper media are local by default. Keep the original project artwork in Git.
 project.json
 *.pkg
 *.mp4
@@ -32,3 +13,25 @@ project.json
 *.webp
 *.bmp
 !assets/brand/vesper-drift.png
+!/handoff/default-wallpaper/**
+
+node_modules/
+dist/
+release/
+.vscode-test/
+.local-test/
+extension/out/
+*.tsbuildinfo
+*.vsix
+npm-debug.log*
+extension/LICENSE
+
+# Local libraries, user settings and build evidence
+.env
+.env.*
+assets/demo/
+docs/previews/
+workshop/
+sessions/
+library.json
+profile.json
